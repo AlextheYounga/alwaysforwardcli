@@ -1,10 +1,14 @@
 # Always Forward
 
-## Goal
-To build my perfect goal and task management system, optimized for me.
+## Description 
+Always Forward is a personal, terminal-first goal and task alignment system.  
+It enforces a strict 3-tier hierarchy (Goals → Milestones → Actions) plus two lightweight supporting lists (Burn List and Ideas). All core work is stored in a local SQLite database that is automatically kept in sync via git.
 
 ## Methodology
-We will use an alignment system based on a rule of 3s. 
+We follow a strict 3-tier alignment system (the “rule of 3s”):
+- at most 3 concurrent Goals (3-month horizon)
+- each Goal broken into Milestones (2–4 weeks)
+- each Milestone/Action broken into 1–3 day Actions
 
 **Goal**: A goal is an objective with a 3-month timeframe. This due date can never be changed. This is a fixed point of reference to track through time. This is the longest-term goal I can have, and every other task-item is aimed in the direction of this goal. There can only be, at max, 3 simultaneous goals. A goal must have a measurable objective, true/false success criteria. 
 
@@ -23,13 +27,18 @@ We will use an alignment system based on a rule of 3s.
 - Completion is always a manual process, goals do not autocomplete
 
 ### Burn List
-There is one more task list, and this is the "Burn List", and this is meant to handle one-off todos, not necessarily aligned with goals, but everyday tasks that must be handled. These should also be encouraged to have true/false success criteria, but not necessary.
+A lightweight list for one-off, everyday tasks that do **not** need to be aligned with any Goal.  
+Burn items are optional for true/false success criteria and have no mandatory due date.  
+They intentionally have no `goal_id` or `milestone_id`.
 
 ### Ideas List
-This is a list of ideas to store. This is a simple list of subject and notes. 
+A simple capture list for future possibilities.  
+Each idea has a title, optional description and target, plus an `ACTIVE`/`ARCHIVED` status.  
+Ideas have no due date and are not linked to Goals.
 
 ## Architecture
-This is me-first, and I am a developer. I live in the terminal, so this will start as a CLI. 
+This is a personal, terminal-centric tool. The first implementation is a CLI (using `clap` + `console`).  
+A full-screen TUI (`ratatui`) is planned as a second interface. All data lives in SQLite (`rusqlite`) and is kept in sync across machines via a git-backed `db.json` export.
 
 - CLI using `clap` and `console`.
 - TUI using `ratatui`.
@@ -42,10 +51,9 @@ This is me-first, and I am a developer. I live in the terminal, so this will sta
 
 ```alwaysforward/
 ├── alwaysforward.db # sqlite database
-├── db.json # JSON-export of sqlite database, handled by sync queue, git-backed
+├── db.json # JSON-export of sqlite database, handled by sync worker, git-backed
 ├── .git # git repo tracking db.json and .gitignore
 ├── .gitignore
-```
 
 ```.gitignore
 .DS_Store
@@ -68,20 +76,21 @@ __trash__
 ```
 
 ### Data Syncing
-- CLI runs immediately
-- We use a git-tracked db.json copy of the db. 
-- Sync status is handled by `git status` checks.
-- On DB update
-  - Spawns detached background sync worker.
-  - SQLite database is read and exported to `db.json`: 
-  - If `git status` returns changes in working tree:
-  	- Runs the `git2` equivalent: 
-    	- `git add .`
-    	- `git commit -m "Automated commit"`
-    	- `git pull` (merge, not rebase)
-    	- `git push`
-  - Else noop
-  - Sync complete. 
+- Sync is designed to feel instantaneous and completely non-blocking.
+- Every CLI command that mutates the database triggers a background sync.
+- The main process immediately spawns a detached child process (via std::process::Command::spawn) and returns control to the user.
+- The child never attaches to the terminal (stdout and stderr are null).
+- The worker performs the following steps:
+  1. Exports the SQLite database to db.json (atomic rename).
+  2. Runs git status --porcelain.
+  3. If the working tree is dirty, run the `git2` equivalent commands:
+     - git add db.json
+     - git commit --no-verify -m "sync"
+     - git pull --rebase
+     - git push
+  4. On rebase conflict: writes db.json.conflict-<ulid> and exits. The CLI surfaces the message “Sync conflict detected – manual merge required” on the next invocation. The application never resolves conflicts automatically.
+- No file locks, no queue file, and no dedicated sync log are used. The decision to perform git work is driven solely by git status after the export.
+- The child process continues independently after the parent CLI exits and cleans up on its own.
 
 
 ### Database
@@ -105,6 +114,10 @@ __trash__
 - IdeaStatus
 	ACTIVE
 	ARCHIVED
+
+
+**Target fields** (`target_value` + `target_units`) are optional numeric goals (e.g. “read 12 books”, “run 100 km”).  
+They are purely informational; completion is **always** a manual user action—nothing auto-completes.
 
 **Tables**:
 - `goals`:
@@ -172,7 +185,7 @@ __trash__
 	id
 	key
 	value
-	type
-	properties # JSON
+	type               # e.g. "string", "bool", "int"
+	properties         # arbitrary JSON for complex settings
 	created_at
 	updated_at
