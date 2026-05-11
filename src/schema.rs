@@ -1,0 +1,93 @@
+use crate::error::AppError;
+use rusqlite::Connection;
+
+const SCHEMA_SQL: &str = "PRAGMA foreign_keys = ON;
+
+CREATE TABLE IF NOT EXISTS goals (
+    id TEXT PRIMARY KEY,
+    title TEXT NOT NULL,
+    description TEXT,
+    due_date TEXT NOT NULL,
+    completed_date TEXT,
+    target_value REAL,
+    target_units TEXT,
+    status TEXT NOT NULL,
+    notes TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS milestones (
+    id TEXT PRIMARY KEY,
+    goal_id TEXT NOT NULL,
+    title TEXT NOT NULL,
+    description TEXT,
+    due_date TEXT NOT NULL,
+    completed_date TEXT,
+    target_value REAL,
+    target_units TEXT,
+    status TEXT NOT NULL,
+    notes TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    FOREIGN KEY(goal_id) REFERENCES goals(id)
+);
+
+CREATE TABLE IF NOT EXISTS actions (
+    id TEXT PRIMARY KEY,
+    goal_id TEXT NOT NULL,
+    milestone_id TEXT,
+    title TEXT NOT NULL,
+    description TEXT,
+    due_date TEXT NOT NULL,
+    completed_date TEXT,
+    target_value REAL,
+    target_units TEXT,
+    status TEXT NOT NULL,
+    notes TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    FOREIGN KEY(goal_id) REFERENCES goals(id),
+    FOREIGN KEY(milestone_id) REFERENCES milestones(id)
+);
+
+CREATE TABLE IF NOT EXISTS burns (
+    id TEXT PRIMARY KEY,
+    title TEXT NOT NULL,
+    description TEXT,
+    due_date TEXT NOT NULL,
+    completed_date TEXT,
+    target_value REAL,
+    target_units TEXT,
+    status TEXT NOT NULL,
+    notes TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS ideas (
+    id TEXT PRIMARY KEY,
+    title TEXT NOT NULL,
+    description TEXT,
+    target_value REAL,
+    target_units TEXT,
+    status TEXT NOT NULL,
+    notes TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS settings (
+    id TEXT PRIMARY KEY,
+    key TEXT NOT NULL UNIQUE,
+    value TEXT NOT NULL,
+    type TEXT NOT NULL,
+    properties TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);";
+
+pub fn ensure_schema(connection: &Connection) -> Result<(), AppError> {
+    connection.execute_batch(SCHEMA_SQL)?;
+    Ok(())
+}

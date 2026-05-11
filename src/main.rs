@@ -1,3 +1,291 @@
+mod config;
+mod error;
+mod models;
+mod schema;
+mod sync;
+
+use clap::{Args, Parser, Subcommand};
+use config::AppPaths;
+use error::AppError;
+use models::items::{
+    ActionAddInput, add_action, add_burn, add_goal, add_idea, add_milestone, archive_idea, complete_by_id,
+};
+use rusqlite::Connection;
+use schema::ensure_schema;
+use std::process::exit;
+use sync::{has_conflict, run_sync_worker, spawn_sync_worker};
+
+#[derive(Parser)]
+#[command(name = "alwaysforward")]
+struct Cli {
+    #[command(subcommand)]
+    command: Command,
+}
+
+#[derive(Subcommand)]
+enum Command {
+    Init,
+    SyncWorker,
+    Goals(ItemCommand),
+    Milestones(ItemCommandWithGoal),
+    Actions(ActionCommand),
+    Burns(ItemCommand),
+    Ideas(IdeaCommand),
+}
+
+#[derive(Subcommand)]
+enum ItemAction {
+    Add(ItemAddArgs),
+    Complete(CompleteArgs),
+    List,
+}
+
+#[derive(Args)]
+struct ItemCommand {
+    #[command(subcommand)]
+    action: ItemAction,
+}
+
+#[derive(Args)]
+struct ItemCommandWithGoal {
+    #[command(subcommand)]
+    action: ItemActionWithGoal,
+}
+
+#[derive(Subcommand)]
+enum ItemActionWithGoal {
+    Add(ItemAddWithGoalArgs),
+    Complete(CompleteArgs),
+    List,
+}
+
+#[derive(Args)]
+struct ActionCommand {
+    #[command(subcommand)]
+    action: ActionSubcommand,
+}
+
+#[derive(Subcommand)]
+enum ActionSubcommand {
+    Add(ActionAddArgs),
+    Complete(CompleteArgs),
+    List,
+}
+
+#[derive(Args)]
+struct IdeaCommand {
+    #[command(subcommand)]
+    action: IdeaAction,
+}
+
+#[derive(Subcommand)]
+enum IdeaAction {
+    Add(IdeaAddArgs),
+    Archive(ArchiveArgs),
+    List,
+}
+
+#[derive(Args)]
+struct ItemAddArgs {
+    #[arg(long)]
+    title: String,
+    #[arg(long)]
+    due: Option<String>,
+}
+
+#[derive(Args)]
+struct ItemAddWithGoalArgs {
+    #[arg(long)]
+    goal_id: String,
+    #[arg(long)]
+    title: String,
+    #[arg(long)]
+    due: Option<String>,
+}
+
+#[derive(Args)]
+struct ActionAddArgs {
+    #[arg(long)]
+    goal_id: String,
+    #[arg(long)]
+    milestone_id: Option<String>,
+    #[arg(long)]
+    title: String,
+    #[arg(long)]
+    due: Option<String>,
+}
+
+#[derive(Args)]
+struct IdeaAddArgs {
+    #[arg(long)]
+    title: String,
+}
+
+#[derive(Args)]
+struct CompleteArgs {
+    #[arg(long)]
+    id: String,
+}
+
+#[derive(Args)]
+struct ArchiveArgs {
+    #[arg(long)]
+    id: String,
+}
+
 fn main() {
-    println!("Hello, world!");
+    if let Err(err) = run() {
+        eprintln!("{err}");
+        exit(1);
+    }
+}
+
+fn run() -> Result<(), AppError> {
+    let cli = Cli::parse();
+    let paths = AppPaths::resolve()?;
+
+    if has_conflict(&paths)? {
+        println!("Sync conflict detected - manual merge required");
+    }
+
+    match cli.command {
+        Command::Init => init_command(&paths),
+        Command::SyncWorker => run_sync_worker(&paths),
+        command => app_command(&paths, command),
+    }
+}
+
+fn init_command(paths: &AppPaths) -> Result<(), AppError> {
+    paths.init_layout()?;
+    let connection = Connection::open(&paths.db_path)?;
+    ensure_schema(&connection)?;
+    Ok(())
+}
+
+fn app_command(paths: &AppPaths, command: Command) -> Result<(), AppError> {
+    paths.init_layout()?;
+    let connection = Connection::open(&paths.db_path)?;
+    ensure_schema(&connection)?;
+
+    if handle_command(&connection, command)? {
+        let _ = spawn_sync_worker();
+    }
+    Ok(())
+}
+
+fn handle_command(connection: &Connection, command: Command) -> Result<bool, AppError> {
+    match command {
+        Command::Goals(goal_command) => handle_goals(connection, goal_command),
+        Command::Milestones(milestone_command) => handle_milestones(connection, milestone_command),
+        Command::Actions(action_command) => handle_actions(connection, action_command),
+        Command::Burns(burn_command) => handle_burns(connection, burn_command),
+        Command::Ideas(idea_command) => handle_ideas(connection, idea_command),
+        Command::Init | Command::SyncWorker => Ok(false),
+    }
+}
+
+fn handle_goals(connection: &Connection, command: ItemCommand) -> Result<bool, AppError> {
+    match command.action {
+        ItemAction::Add(args) => {
+            add_goal(connection, &args.title, args.due)?;
+            Ok(true)
+        }
+        ItemAction::Complete(args) => {
+            complete_by_id(connection, "goals", &args.id)?;
+            Ok(true)
+        }
+        ItemAction::List => {
+            list_table(connection, "goals")?;
+            Ok(false)
+        }
+    }
+}
+
+fn handle_milestones(connection: &Connection, command: ItemCommandWithGoal) -> Result<bool, AppError> {
+    match command.action {
+        ItemActionWithGoal::Add(args) => {
+            add_milestone(connection, &args.goal_id, &args.title, args.due)?;
+            Ok(true)
+        }
+        ItemActionWithGoal::Complete(args) => {
+            complete_by_id(connection, "milestones", &args.id)?;
+            Ok(true)
+        }
+        ItemActionWithGoal::List => {
+            list_table(connection, "milestones")?;
+            Ok(false)
+        }
+    }
+}
+
+fn handle_actions(connection: &Connection, command: ActionCommand) -> Result<bool, AppError> {
+    match command.action {
+        ActionSubcommand::Add(args) => {
+            add_action(
+                connection,
+                ActionAddInput {
+                    goal_id: &args.goal_id,
+                    milestone_id: args.milestone_id.as_deref(),
+                    title: &args.title,
+                    due: args.due,
+                },
+            )?;
+            Ok(true)
+        }
+        ActionSubcommand::Complete(args) => {
+            complete_by_id(connection, "actions", &args.id)?;
+            Ok(true)
+        }
+        ActionSubcommand::List => {
+            list_table(connection, "actions")?;
+            Ok(false)
+        }
+    }
+}
+
+fn handle_burns(connection: &Connection, command: ItemCommand) -> Result<bool, AppError> {
+    match command.action {
+        ItemAction::Add(args) => {
+            add_burn(connection, &args.title, args.due)?;
+            Ok(true)
+        }
+        ItemAction::Complete(args) => {
+            complete_by_id(connection, "burns", &args.id)?;
+            Ok(true)
+        }
+        ItemAction::List => {
+            list_table(connection, "burns")?;
+            Ok(false)
+        }
+    }
+}
+
+fn handle_ideas(connection: &Connection, command: IdeaCommand) -> Result<bool, AppError> {
+    match command.action {
+        IdeaAction::Add(args) => {
+            add_idea(connection, &args.title)?;
+            Ok(true)
+        }
+        IdeaAction::Archive(args) => {
+            archive_idea(connection, &args.id)?;
+            Ok(true)
+        }
+        IdeaAction::List => {
+            list_table(connection, "ideas")?;
+            Ok(false)
+        }
+    }
+}
+
+fn list_table(connection: &Connection, table: &str) -> Result<(), AppError> {
+    let query = format!("SELECT id,title,status FROM {table} ORDER BY created_at DESC");
+    let mut statement = connection.prepare(query.as_str())?;
+    let mut rows = statement.query([])?;
+    while let Some(row) = rows.next()? {
+        let id: String = row.get(0)?;
+        let title: String = row.get(1)?;
+        let status: String = row.get(2)?;
+        println!("{id}\t{status}\t{title}");
+    }
+    Ok(())
 }

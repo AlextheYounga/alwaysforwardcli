@@ -1,0 +1,36 @@
+use crate::error::AppError;
+use std::env;
+use std::fs;
+use std::path::PathBuf;
+
+pub const GITIGNORE_CONTENT: &str = ".DS_Store\n*DS_Store\nThumbs.db\nDesktop.ini\n*.db\n*.sqlite\n*.sqlite3\n__trash__\n.Trashes\n*.log\n*.tmp\n*.temp\n*.bak\n*~\n*.swp\n*.swo\n*.jsonl\n";
+
+#[derive(Clone, Debug)]
+pub struct AppPaths {
+    pub root: PathBuf,
+    pub db_path: PathBuf,
+    pub json_path: PathBuf,
+}
+
+impl AppPaths {
+    pub fn resolve() -> Result<Self, AppError> {
+        let root = if let Some(custom) = env::var_os("ALWAYSFORWARD_HOME") {
+            PathBuf::from(custom)
+        } else if let Some(home) = env::var_os("HOME") {
+            PathBuf::from(home).join(".config").join("alwaysforward")
+        } else {
+            return Err(AppError::InvalidInput("HOME is not set"));
+        };
+
+        Ok(Self { db_path: root.join("alwaysforward.db"), json_path: root.join("db.json"), root })
+    }
+
+    pub fn init_layout(&self) -> Result<(), AppError> {
+        fs::create_dir_all(&self.root)?;
+        let gitignore_path = self.root.join(".gitignore");
+        if !gitignore_path.exists() {
+            fs::write(gitignore_path, GITIGNORE_CONTENT)?;
+        }
+        Ok(())
+    }
+}
