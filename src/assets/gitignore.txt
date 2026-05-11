@@ -1,0 +1,17 @@
+.DS_Store
+*DS_Store
+Thumbs.db
+Desktop.ini
+*.db
+*.sqlite
+*.sqlite3
+__trash__
+.Trashes
+*.log
+*.tmp
+*.temp
+*.bak
+*~
+*.swp
+*.swo
+*.jsonl

@@ -1,4 +1,5 @@
 mod config;
+mod db;
 mod error;
 mod models;
 mod schema;
@@ -6,6 +7,7 @@ mod sync;
 
 use clap::{Args, Parser, Subcommand};
 use config::AppPaths;
+use db::open_connection;
 use error::AppError;
 use models::actions::{ActionAddInput, ActionUpdateInput, add_action, complete_action, delete_action, update_action};
 use models::burns::{BurnUpdateInput, add_burn, complete_burn, delete_burn, update_burn};
@@ -16,9 +18,8 @@ use models::milestones::{
 };
 use models::settings::{delete_setting, list, set_setting};
 use schema::ensure_schema;
-use sqlx::{Connection, Row, SqliteConnection, sqlite::SqliteConnectOptions};
+use sqlx::{Row, SqliteConnection};
 use std::process::exit;
-use std::str::FromStr;
 use sync::{has_conflict, run_sync_worker, spawn_sync_worker};
 
 #[derive(Parser)]
@@ -226,13 +227,6 @@ async fn run() -> Result<(), AppError> {
         Command::SyncWorker => run_sync_worker(&paths).await,
         command => app_command(&paths, command).await,
     }
-}
-
-async fn open_connection(paths: &AppPaths) -> Result<SqliteConnection, AppError> {
-    let db_url = format!("sqlite:{}", paths.db_path.display());
-    let options = SqliteConnectOptions::from_str(&db_url)?.create_if_missing(true);
-    let connection = SqliteConnection::connect_with(&options).await?;
-    Ok(connection)
 }
 
 async fn init_command(paths: &AppPaths) -> Result<(), AppError> {

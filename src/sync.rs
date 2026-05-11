@@ -1,12 +1,12 @@
 use crate::config::AppPaths;
+use crate::db::open_connection;
 use crate::error::AppError;
 use serde::Serialize;
-use sqlx::{Column, Connection, Row, SqliteConnection, sqlite::SqliteConnectOptions, sqlite::SqliteRow};
+use sqlx::{Column, Row, SqliteConnection, sqlite::SqliteRow};
 use std::env::current_exe;
 use std::fs;
 use std::path::Path;
 use std::process::{Command, Stdio};
-use std::str::FromStr;
 
 #[derive(Serialize)]
 struct Export {
@@ -25,9 +25,7 @@ pub fn spawn_sync_worker() -> Result<(), AppError> {
 }
 
 pub async fn run_sync_worker(paths: &AppPaths) -> Result<(), AppError> {
-    let db_url = format!("sqlite:{}", paths.db_path.display());
-    let options = SqliteConnectOptions::from_str(&db_url)?.create_if_missing(true);
-    let mut connection = SqliteConnection::connect_with(&options).await?;
+    let mut connection = open_connection(paths).await?;
     let export = Export {
         goals: read_table(&mut connection, "goals").await?,
         milestones: read_table(&mut connection, "milestones").await?,

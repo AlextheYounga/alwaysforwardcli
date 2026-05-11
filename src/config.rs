@@ -4,7 +4,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-pub const GITIGNORE_CONTENT: &str = ".DS_Store\n*DS_Store\nThumbs.db\nDesktop.ini\n*.db\n*.sqlite\n*.sqlite3\n__trash__\n.Trashes\n*.log\n*.tmp\n*.temp\n*.bak\n*~\n*.swp\n*.swo\n*.jsonl\n";
+pub const GITIGNORE_CONTENT: &str = include_str!("assets/gitignore.txt");
 
 #[derive(Clone, Debug)]
 pub struct AppPaths {
