@@ -3,6 +3,22 @@ use crate::models::common::{date_or_default, new_id, timestamp, validate_due_ran
 use chrono::Utc;
 use sqlx::SqliteConnection;
 
+#[derive(Debug, sqlx::FromRow)]
+pub struct Goal {
+    pub id: String,
+    pub title: String,
+    pub description: String,
+    pub success_criteria: String,
+    pub due_date: String,
+    pub completed_date: Option<String>,
+    pub target_value: Option<f64>,
+    pub target_units: Option<String>,
+    pub status: String,
+    pub notes: String,
+    pub created_at: String,
+    pub updated_at: String,
+}
+
 pub struct GoalUpdateInput<'a> {
     pub id: &'a str,
     pub title: Option<String>,
@@ -42,6 +58,12 @@ pub async fn add_goal(
     .execute(&mut *connection)
     .await?;
     Ok(())
+}
+
+pub async fn list(connection: &mut SqliteConnection) -> Result<Vec<Goal>, AppError> {
+    let rows =
+        sqlx::query_as::<_, Goal>("SELECT * FROM goals ORDER BY created_at DESC").fetch_all(&mut *connection).await?;
+    Ok(rows)
 }
 
 pub async fn update_goal(connection: &mut SqliteConnection, input: GoalUpdateInput<'_>) -> Result<(), AppError> {

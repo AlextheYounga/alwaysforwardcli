@@ -9,16 +9,19 @@ use clap::{Args, Parser, Subcommand};
 use config::AppPaths;
 use db::open_connection;
 use error::AppError;
-use models::actions::{ActionAddInput, ActionUpdateInput, add_action, complete_action, delete_action, update_action};
-use models::burns::{BurnUpdateInput, add_burn, complete_burn, delete_burn, update_burn};
-use models::goals::{GoalUpdateInput, add_goal, complete_goal, delete_goal, update_goal};
-use models::ideas::{IdeaUpdateInput, add_idea, archive_idea, delete_idea, update_idea};
-use models::milestones::{
-    MilestoneAddInput, MilestoneUpdateInput, add_milestone, complete_milestone, delete_milestone, update_milestone,
+use models::actions::{
+    ActionAddInput, ActionUpdateInput, add_action, complete_action, delete_action, list as list_actions, update_action,
 };
-use models::settings::{delete_setting, list, set_setting};
+use models::burns::{BurnUpdateInput, add_burn, complete_burn, delete_burn, list as list_burns, update_burn};
+use models::goals::{GoalUpdateInput, add_goal, complete_goal, delete_goal, list as list_goals, update_goal};
+use models::ideas::{IdeaUpdateInput, add_idea, archive_idea, delete_idea, list as list_ideas, update_idea};
+use models::milestones::{
+    MilestoneAddInput, MilestoneUpdateInput, add_milestone, complete_milestone, delete_milestone,
+    list as list_milestones, update_milestone,
+};
+use models::settings::{delete_setting, list as list_settings, set_setting};
 use schema::ensure_schema;
-use sqlx::{Row, SqliteConnection};
+use sqlx::SqliteConnection;
 use std::process::exit;
 use sync::{has_conflict, run_sync_worker, spawn_sync_worker};
 
@@ -294,7 +297,20 @@ async fn handle_goals(connection: &mut SqliteConnection, command: ItemCommand) -
             Ok(true)
         }
         ItemAction::List => {
-            list_table(connection, "goals").await?;
+            for goal in list_goals(connection).await? {
+                let _ = (
+                    &goal.description,
+                    &goal.success_criteria,
+                    &goal.due_date,
+                    &goal.completed_date,
+                    &goal.target_value,
+                    &goal.target_units,
+                    &goal.notes,
+                    &goal.created_at,
+                    &goal.updated_at,
+                );
+                println!("{}\t{}\t{}", goal.id, goal.status, goal.title);
+            }
             Ok(false)
         }
     }
@@ -342,7 +358,9 @@ async fn handle_milestones(connection: &mut SqliteConnection, command: ItemComma
             Ok(true)
         }
         ItemActionWithGoal::List => {
-            list_table(connection, "milestones").await?;
+            for milestone in list_milestones(connection).await? {
+                print_milestone_row(&milestone);
+            }
             Ok(false)
         }
     }
@@ -391,7 +409,9 @@ async fn handle_actions(connection: &mut SqliteConnection, command: ActionComman
             Ok(true)
         }
         ActionSubcommand::List => {
-            list_table(connection, "actions").await?;
+            for action in list_actions(connection).await? {
+                print_action_row(&action);
+            }
             Ok(false)
         }
     }
@@ -430,7 +450,20 @@ async fn handle_burns(connection: &mut SqliteConnection, command: ItemCommand) -
             Ok(true)
         }
         ItemAction::List => {
-            list_table(connection, "burns").await?;
+            for burn in list_burns(connection).await? {
+                let _ = (
+                    &burn.description,
+                    &burn.success_criteria,
+                    &burn.due_date,
+                    &burn.completed_date,
+                    &burn.target_value,
+                    &burn.target_units,
+                    &burn.notes,
+                    &burn.created_at,
+                    &burn.updated_at,
+                );
+                println!("{}\t{}\t{}", burn.id, burn.status, burn.title);
+            }
             Ok(false)
         }
     }
@@ -468,22 +501,21 @@ async fn handle_ideas(connection: &mut SqliteConnection, command: IdeaCommand) -
             Ok(true)
         }
         IdeaAction::List => {
-            list_table(connection, "ideas").await?;
+            for idea in list_ideas(connection).await? {
+                let _ = (
+                    &idea.description,
+                    &idea.success_criteria,
+                    &idea.target_value,
+                    &idea.target_units,
+                    &idea.notes,
+                    &idea.created_at,
+                    &idea.updated_at,
+                );
+                println!("{}\t{}\t{}", idea.id, idea.status, idea.title);
+            }
             Ok(false)
         }
     }
-}
-
-async fn list_table(connection: &mut SqliteConnection, table: &str) -> Result<(), AppError> {
-    let query = format!("SELECT id,title,status FROM {table} ORDER BY created_at DESC");
-    let rows = sqlx::query(&query).fetch_all(&mut *connection).await?;
-    for row in rows {
-        let id = row.get::<String, _>(0);
-        let title = row.get::<String, _>(1);
-        let status = row.get::<String, _>(2);
-        println!("{id}\t{status}\t{title}");
-    }
-    Ok(())
 }
 
 async fn handle_settings(connection: &mut SqliteConnection, command: SettingsCommand) -> Result<bool, AppError> {
@@ -497,11 +529,44 @@ async fn handle_settings(connection: &mut SqliteConnection, command: SettingsCom
             Ok(true)
         }
         SettingsAction::List => {
-            let settings = list(connection).await?;
-            for (key, value, value_type) in settings {
-                println!("{key}\t{value_type}\t{value}");
+            for setting in list_settings(connection).await? {
+                let _ = (&setting.id, &setting.properties, &setting.created_at, &setting.updated_at);
+                println!("{}\t{}\t{}", setting.key, setting.r#type, setting.value);
             }
             Ok(false)
         }
     }
+}
+
+fn print_milestone_row(milestone: &models::milestones::Milestone) {
+    let _ = (
+        &milestone.goal_id,
+        &milestone.description,
+        &milestone.success_criteria,
+        &milestone.due_date,
+        &milestone.completed_date,
+        &milestone.target_value,
+        &milestone.target_units,
+        &milestone.notes,
+        &milestone.created_at,
+        &milestone.updated_at,
+    );
+    println!("{}\t{}\t{}", milestone.id, milestone.status, milestone.title);
+}
+
+fn print_action_row(action: &models::actions::Action) {
+    let _ = (
+        &action.goal_id,
+        &action.milestone_id,
+        &action.description,
+        &action.success_criteria,
+        &action.due_date,
+        &action.completed_date,
+        &action.target_value,
+        &action.target_units,
+        &action.notes,
+        &action.created_at,
+        &action.updated_at,
+    );
+    println!("{}\t{}\t{}", action.id, action.status, action.title);
 }

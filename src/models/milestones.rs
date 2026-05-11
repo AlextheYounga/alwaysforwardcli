@@ -2,6 +2,23 @@ use crate::error::AppError;
 use crate::models::common::{date_or_default, new_id, timestamp, validate_due_range};
 use sqlx::SqliteConnection;
 
+#[derive(Debug, sqlx::FromRow)]
+pub struct Milestone {
+    pub id: String,
+    pub goal_id: String,
+    pub title: String,
+    pub description: String,
+    pub success_criteria: String,
+    pub due_date: String,
+    pub completed_date: Option<String>,
+    pub target_value: Option<f64>,
+    pub target_units: Option<String>,
+    pub status: String,
+    pub notes: String,
+    pub created_at: String,
+    pub updated_at: String,
+}
+
 pub struct MilestoneAddInput<'a> {
     pub goal_id: &'a str,
     pub title: &'a str,
@@ -39,6 +56,13 @@ pub async fn add_milestone(connection: &mut SqliteConnection, input: MilestoneAd
     .execute(&mut *connection)
     .await?;
     Ok(())
+}
+
+pub async fn list(connection: &mut SqliteConnection) -> Result<Vec<Milestone>, AppError> {
+    let rows = sqlx::query_as::<_, Milestone>("SELECT * FROM milestones ORDER BY created_at DESC")
+        .fetch_all(&mut *connection)
+        .await?;
+    Ok(rows)
 }
 
 pub async fn update_milestone(

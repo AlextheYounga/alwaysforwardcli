@@ -2,6 +2,20 @@ use crate::error::AppError;
 use crate::models::common::{new_id, timestamp};
 use sqlx::SqliteConnection;
 
+#[derive(Debug, sqlx::FromRow)]
+pub struct Idea {
+    pub id: String,
+    pub title: String,
+    pub description: String,
+    pub success_criteria: Option<String>,
+    pub target_value: Option<f64>,
+    pub target_units: Option<String>,
+    pub status: String,
+    pub notes: String,
+    pub created_at: String,
+    pub updated_at: String,
+}
+
 pub struct IdeaUpdateInput<'a> {
     pub id: &'a str,
     pub title: Option<String>,
@@ -25,6 +39,12 @@ pub async fn add_idea(connection: &mut SqliteConnection, title: &str) -> Result<
     .execute(&mut *connection)
     .await?;
     Ok(())
+}
+
+pub async fn list(connection: &mut SqliteConnection) -> Result<Vec<Idea>, AppError> {
+    let rows =
+        sqlx::query_as::<_, Idea>("SELECT * FROM ideas ORDER BY created_at DESC").fetch_all(&mut *connection).await?;
+    Ok(rows)
 }
 
 pub async fn update_idea(connection: &mut SqliteConnection, input: IdeaUpdateInput<'_>) -> Result<(), AppError> {

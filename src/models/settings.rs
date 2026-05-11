@@ -1,6 +1,17 @@
 use crate::error::AppError;
 use crate::models::common::{new_id, timestamp};
-use sqlx::{Row, SqliteConnection};
+use sqlx::SqliteConnection;
+
+#[derive(Debug, sqlx::FromRow)]
+pub struct Setting {
+    pub id: String,
+    pub key: String,
+    pub value: String,
+    pub r#type: String,
+    pub properties: Option<String>,
+    pub created_at: String,
+    pub updated_at: String,
+}
 
 pub async fn set_setting(
     connection: &mut SqliteConnection,
@@ -29,19 +40,8 @@ pub async fn delete_setting(connection: &mut SqliteConnection, key: &str) -> Res
     Ok(())
 }
 
-pub async fn list(connection: &mut SqliteConnection) -> Result<Vec<(String, String, String)>, AppError> {
+pub async fn list(connection: &mut SqliteConnection) -> Result<Vec<Setting>, AppError> {
     let rows =
-        sqlx::query("SELECT key, value, type FROM settings ORDER BY key ASC").fetch_all(&mut *connection).await?;
-
-    let settings = rows
-        .into_iter()
-        .map(|row| {
-            let key = row.get::<String, _>(0);
-            let value = row.get::<String, _>(1);
-            let value_type = row.get::<String, _>(2);
-            (key, value, value_type)
-        })
-        .collect();
-
-    Ok(settings)
+        sqlx::query_as::<_, Setting>("SELECT * FROM settings ORDER BY key ASC").fetch_all(&mut *connection).await?;
+    Ok(rows)
 }

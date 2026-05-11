@@ -2,6 +2,22 @@ use crate::error::AppError;
 use crate::models::common::{date_or_default, new_id, timestamp, validate_due_range};
 use sqlx::SqliteConnection;
 
+#[derive(Debug, sqlx::FromRow)]
+pub struct Burn {
+    pub id: String,
+    pub title: String,
+    pub description: String,
+    pub success_criteria: Option<String>,
+    pub due_date: String,
+    pub completed_date: Option<String>,
+    pub target_value: Option<f64>,
+    pub target_units: Option<String>,
+    pub status: String,
+    pub notes: String,
+    pub created_at: String,
+    pub updated_at: String,
+}
+
 pub struct BurnUpdateInput<'a> {
     pub id: &'a str,
     pub title: Option<String>,
@@ -29,6 +45,12 @@ pub async fn add_burn(connection: &mut SqliteConnection, title: &str, due: Optio
     .execute(&mut *connection)
     .await?;
     Ok(())
+}
+
+pub async fn list(connection: &mut SqliteConnection) -> Result<Vec<Burn>, AppError> {
+    let rows =
+        sqlx::query_as::<_, Burn>("SELECT * FROM burns ORDER BY created_at DESC").fetch_all(&mut *connection).await?;
+    Ok(rows)
 }
 
 pub async fn update_burn(connection: &mut SqliteConnection, input: BurnUpdateInput<'_>) -> Result<(), AppError> {

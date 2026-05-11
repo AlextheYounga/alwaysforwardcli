@@ -3,6 +3,24 @@ use crate::models::common::{date_or_default, new_id, timestamp, validate_due_ran
 use crate::models::milestones::{ensure_goal_exists, ensure_milestone_exists};
 use sqlx::SqliteConnection;
 
+#[derive(Debug, sqlx::FromRow)]
+pub struct Action {
+    pub id: String,
+    pub goal_id: String,
+    pub milestone_id: Option<String>,
+    pub title: String,
+    pub description: String,
+    pub success_criteria: String,
+    pub due_date: String,
+    pub completed_date: Option<String>,
+    pub target_value: Option<f64>,
+    pub target_units: Option<String>,
+    pub status: String,
+    pub notes: String,
+    pub created_at: String,
+    pub updated_at: String,
+}
+
 pub struct ActionAddInput<'a> {
     pub goal_id: &'a str,
     pub milestone_id: Option<&'a str>,
@@ -45,6 +63,13 @@ pub async fn add_action(connection: &mut SqliteConnection, input: ActionAddInput
     .execute(&mut *connection)
     .await?;
     Ok(())
+}
+
+pub async fn list(connection: &mut SqliteConnection) -> Result<Vec<Action>, AppError> {
+    let rows = sqlx::query_as::<_, Action>("SELECT * FROM actions ORDER BY created_at DESC")
+        .fetch_all(&mut *connection)
+        .await?;
+    Ok(rows)
 }
 
 pub async fn update_action(connection: &mut SqliteConnection, input: ActionUpdateInput<'_>) -> Result<(), AppError> {
