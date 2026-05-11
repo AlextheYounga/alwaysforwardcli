@@ -53,3 +53,8 @@ pub fn ensure_goal_exists(connection: &Connection, goal_id: &str) -> Result<(), 
     }
     Ok(())
 }
+
+pub fn delete_milestone(connection: &Connection, id: &str) -> Result<(), AppError> {
+    connection.execute("DELETE FROM milestones WHERE id=?1", params![id])?;
+    Ok(())
+}

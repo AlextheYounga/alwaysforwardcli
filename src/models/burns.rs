@@ -21,3 +21,8 @@ pub fn complete_burn(connection: &Connection, id: &str) -> Result<(), AppError> 
     )?;
     Ok(())
 }
+
+pub fn delete_burn(connection: &Connection, id: &str) -> Result<(), AppError> {
+    connection.execute("DELETE FROM burns WHERE id=?1", params![id])?;
+    Ok(())
+}

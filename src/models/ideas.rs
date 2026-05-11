@@ -16,3 +16,8 @@ pub fn archive_idea(connection: &Connection, id: &str) -> Result<(), AppError> {
     connection.execute("UPDATE ideas SET status='ARCHIVED', updated_at=?1 WHERE id=?2", params![timestamp(), id])?;
     Ok(())
 }
+
+pub fn delete_idea(connection: &Connection, id: &str) -> Result<(), AppError> {
+    connection.execute("DELETE FROM ideas WHERE id=?1", params![id])?;
+    Ok(())
+}

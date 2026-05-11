@@ -42,3 +42,8 @@ pub fn complete_action(connection: &Connection, id: &str) -> Result<(), AppError
     )?;
     Ok(())
 }
+
+pub fn delete_action(connection: &Connection, id: &str) -> Result<(), AppError> {
+    connection.execute("DELETE FROM actions WHERE id=?1", params![id])?;
+    Ok(())
+}

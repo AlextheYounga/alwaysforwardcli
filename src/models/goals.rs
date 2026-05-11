@@ -35,3 +35,8 @@ pub fn complete_goal(connection: &Connection, id: &str) -> Result<(), AppError> 
     )?;
     Ok(())
 }
+
+pub fn delete_goal(connection: &Connection, id: &str) -> Result<(), AppError> {
+    connection.execute("DELETE FROM goals WHERE id=?1", params![id])?;
+    Ok(())
+}

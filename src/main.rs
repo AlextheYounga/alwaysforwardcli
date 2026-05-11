@@ -7,11 +7,11 @@ mod sync;
 use clap::{Args, Parser, Subcommand};
 use config::AppPaths;
 use error::AppError;
-use models::actions::{ActionAddInput, add_action, complete_action};
-use models::burns::{add_burn, complete_burn};
-use models::goals::{add_goal, complete_goal};
-use models::ideas::{add_idea, archive_idea};
-use models::milestones::{MilestoneAddInput, add_milestone, complete_milestone};
+use models::actions::{ActionAddInput, add_action, complete_action, delete_action};
+use models::burns::{add_burn, complete_burn, delete_burn};
+use models::goals::{add_goal, complete_goal, delete_goal};
+use models::ideas::{add_idea, archive_idea, delete_idea};
+use models::milestones::{MilestoneAddInput, add_milestone, complete_milestone, delete_milestone};
 use models::settings::{delete_setting, list, set_setting};
 use rusqlite::Connection;
 use schema::ensure_schema;
@@ -41,6 +41,7 @@ enum Command {
 enum ItemAction {
     Add(ItemAddArgs),
     Complete(CompleteArgs),
+    Delete(CompleteArgs),
     List,
 }
 
@@ -60,6 +61,7 @@ struct ItemCommandWithGoal {
 enum ItemActionWithGoal {
     Add(ItemAddWithGoalArgs),
     Complete(CompleteArgs),
+    Delete(CompleteArgs),
     List,
 }
 
@@ -73,6 +75,7 @@ struct ActionCommand {
 enum ActionSubcommand {
     Add(ActionAddArgs),
     Complete(CompleteArgs),
+    Delete(CompleteArgs),
     List,
 }
 
@@ -92,6 +95,7 @@ struct SettingsCommand {
 enum IdeaAction {
     Add(IdeaAddArgs),
     Archive(ArchiveArgs),
+    Delete(CompleteArgs),
     List,
 }
 
@@ -237,6 +241,10 @@ fn handle_goals(connection: &Connection, command: ItemCommand) -> Result<bool, A
             complete_goal(connection, &args.id)?;
             Ok(true)
         }
+        ItemAction::Delete(args) => {
+            delete_goal(connection, &args.id)?;
+            Ok(true)
+        }
         ItemAction::List => {
             list_table(connection, "goals")?;
             Ok(false)
@@ -260,6 +268,10 @@ fn handle_milestones(connection: &Connection, command: ItemCommandWithGoal) -> R
         }
         ItemActionWithGoal::Complete(args) => {
             complete_milestone(connection, &args.id)?;
+            Ok(true)
+        }
+        ItemActionWithGoal::Delete(args) => {
+            delete_milestone(connection, &args.id)?;
             Ok(true)
         }
         ItemActionWithGoal::List => {
@@ -288,6 +300,10 @@ fn handle_actions(connection: &Connection, command: ActionCommand) -> Result<boo
             complete_action(connection, &args.id)?;
             Ok(true)
         }
+        ActionSubcommand::Delete(args) => {
+            delete_action(connection, &args.id)?;
+            Ok(true)
+        }
         ActionSubcommand::List => {
             list_table(connection, "actions")?;
             Ok(false)
@@ -305,6 +321,10 @@ fn handle_burns(connection: &Connection, command: ItemCommand) -> Result<bool, A
             complete_burn(connection, &args.id)?;
             Ok(true)
         }
+        ItemAction::Delete(args) => {
+            delete_burn(connection, &args.id)?;
+            Ok(true)
+        }
         ItemAction::List => {
             list_table(connection, "burns")?;
             Ok(false)
@@ -320,6 +340,10 @@ fn handle_ideas(connection: &Connection, command: IdeaCommand) -> Result<bool, A
         }
         IdeaAction::Archive(args) => {
             archive_idea(connection, &args.id)?;
+            Ok(true)
+        }
+        IdeaAction::Delete(args) => {
+            delete_idea(connection, &args.id)?;
             Ok(true)
         }
         IdeaAction::List => {
