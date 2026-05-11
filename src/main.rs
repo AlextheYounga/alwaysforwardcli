@@ -7,11 +7,14 @@ mod sync;
 use clap::{Args, Parser, Subcommand};
 use config::AppPaths;
 use error::AppError;
-use models::actions::{ActionAddInput, add_action, complete_action, delete_action};
-use models::burns::{add_burn, complete_burn, delete_burn};
-use models::goals::{add_goal, complete_goal, delete_goal};
-use models::ideas::{add_idea, archive_idea, delete_idea};
-use models::milestones::{MilestoneAddInput, add_milestone, complete_milestone, delete_milestone};
+use models::actions::{ActionAddInput, ActionUpdateInput, add_action, complete_action, delete_action, update_action};
+use models::burns::{BurnUpdateInput, add_burn, complete_burn, delete_burn, update_burn};
+use models::goals::{GoalUpdateInput, add_goal, complete_goal, delete_goal, update_goal};
+use models::ideas::{IdeaUpdateInput, add_idea, archive_idea, delete_idea, update_idea};
+use models::milestones::{
+    MilestoneAddInput, MilestoneUpdateInput, add_milestone, complete_milestone, delete_milestone,
+    update_milestone,
+};
 use models::settings::{delete_setting, list, set_setting};
 use rusqlite::Connection;
 use schema::ensure_schema;
@@ -40,6 +43,7 @@ enum Command {
 #[derive(Subcommand)]
 enum ItemAction {
     Add(ItemAddArgs),
+    Update(ItemUpdateArgs),
     Complete(CompleteArgs),
     Delete(CompleteArgs),
     List,
@@ -60,6 +64,7 @@ struct ItemCommandWithGoal {
 #[derive(Subcommand)]
 enum ItemActionWithGoal {
     Add(ItemAddWithGoalArgs),
+    Update(ItemUpdateArgs),
     Complete(CompleteArgs),
     Delete(CompleteArgs),
     List,
@@ -74,6 +79,7 @@ struct ActionCommand {
 #[derive(Subcommand)]
 enum ActionSubcommand {
     Add(ActionAddArgs),
+    Update(ItemUpdateArgs),
     Complete(CompleteArgs),
     Delete(CompleteArgs),
     List,
@@ -94,6 +100,7 @@ struct SettingsCommand {
 #[derive(Subcommand)]
 enum IdeaAction {
     Add(IdeaAddArgs),
+    Update(ItemUpdateArgs),
     Archive(ArchiveArgs),
     Delete(CompleteArgs),
     List,
@@ -140,6 +147,28 @@ struct ActionAddArgs {
     success_criteria: String,
     #[arg(long)]
     due: Option<String>,
+}
+
+#[derive(Args)]
+struct ItemUpdateArgs {
+    #[arg(long)]
+    id: String,
+    #[arg(long)]
+    title: Option<String>,
+    #[arg(long)]
+    description: Option<String>,
+    #[arg(long)]
+    success_criteria: Option<String>,
+    #[arg(long)]
+    due: Option<String>,
+    #[arg(long)]
+    target_value: Option<f64>,
+    #[arg(long)]
+    target_units: Option<String>,
+    #[arg(long)]
+    status: Option<String>,
+    #[arg(long)]
+    notes: Option<String>,
 }
 
 #[derive(Args)]

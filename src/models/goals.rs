@@ -3,6 +3,17 @@ use crate::models::common::{date_or_default, new_id, timestamp, validate_due_ran
 use chrono::Utc;
 use rusqlite::{Connection, params};
 
+pub struct GoalUpdateInput<'a> {
+    pub id: &'a str,
+    pub title: Option<String>,
+    pub description: Option<String>,
+    pub success_criteria: Option<String>,
+    pub target_value: Option<f64>,
+    pub target_units: Option<String>,
+    pub status: Option<String>,
+    pub notes: Option<String>,
+}
+
 pub fn add_goal(
     connection: &Connection,
     title: &str,
@@ -23,6 +34,33 @@ pub fn add_goal(
         "INSERT INTO goals (id,title,description,success_criteria,due_date,completed_date,target_value,target_units,status,notes,created_at,updated_at)
          VALUES (?1,?2,'',?3,?4,NULL,NULL,NULL,'ACTIVE','',?5,?5)",
         params![new_id(), title, success_criteria, due_date.to_string(), now],
+    )?;
+    Ok(())
+}
+
+pub fn update_goal(connection: &Connection, input: GoalUpdateInput<'_>) -> Result<(), AppError> {
+    connection.execute(
+        "UPDATE goals
+         SET title=COALESCE(?1,title),
+             description=COALESCE(?2,description),
+             success_criteria=COALESCE(?3,success_criteria),
+             target_value=COALESCE(?4,target_value),
+             target_units=COALESCE(?5,target_units),
+             status=COALESCE(?6,status),
+             notes=COALESCE(?7,notes),
+             updated_at=?8
+         WHERE id=?9",
+        params![
+            input.title,
+            input.description,
+            input.success_criteria,
+            input.target_value,
+            input.target_units,
+            input.status,
+            input.notes,
+            timestamp(),
+            input.id
+        ],
     )?;
     Ok(())
 }

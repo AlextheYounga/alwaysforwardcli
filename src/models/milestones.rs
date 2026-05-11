@@ -9,6 +9,18 @@ pub struct MilestoneAddInput<'a> {
     pub due: Option<String>,
 }
 
+pub struct MilestoneUpdateInput<'a> {
+    pub id: &'a str,
+    pub title: Option<String>,
+    pub description: Option<String>,
+    pub success_criteria: Option<String>,
+    pub due: Option<String>,
+    pub target_value: Option<f64>,
+    pub target_units: Option<String>,
+    pub status: Option<String>,
+    pub notes: Option<String>,
+}
+
 pub fn add_milestone(connection: &Connection, input: MilestoneAddInput<'_>) -> Result<(), AppError> {
     ensure_goal_exists(connection, input.goal_id)?;
     let due_date = date_or_default(input.due, 14)?;
@@ -24,6 +36,43 @@ pub fn add_milestone(connection: &Connection, input: MilestoneAddInput<'_>) -> R
             input.success_criteria,
             due_date.to_string(),
             now
+        ],
+    )?;
+    Ok(())
+}
+
+pub fn update_milestone(connection: &Connection, input: MilestoneUpdateInput<'_>) -> Result<(), AppError> {
+    let due_date = if let Some(due) = input.due {
+        let parsed = date_or_default(Some(due), 14)?;
+        validate_due_range(parsed, 14, 28, "milestone due date must be within 14..=28 days")?;
+        Some(parsed.to_string())
+    } else {
+        None
+    };
+
+    connection.execute(
+        "UPDATE milestones
+         SET title=COALESCE(?1,title),
+             description=COALESCE(?2,description),
+             success_criteria=COALESCE(?3,success_criteria),
+             due_date=COALESCE(?4,due_date),
+             target_value=COALESCE(?5,target_value),
+             target_units=COALESCE(?6,target_units),
+             status=COALESCE(?7,status),
+             notes=COALESCE(?8,notes),
+             updated_at=?9
+         WHERE id=?10",
+        params![
+            input.title,
+            input.description,
+            input.success_criteria,
+            due_date,
+            input.target_value,
+            input.target_units,
+            input.status,
+            input.notes,
+            timestamp(),
+            input.id
         ],
     )?;
     Ok(())

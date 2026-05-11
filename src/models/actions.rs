@@ -11,6 +11,18 @@ pub struct ActionAddInput<'a> {
     pub due: Option<String>,
 }
 
+pub struct ActionUpdateInput<'a> {
+    pub id: &'a str,
+    pub title: Option<String>,
+    pub description: Option<String>,
+    pub success_criteria: Option<String>,
+    pub due: Option<String>,
+    pub target_value: Option<f64>,
+    pub target_units: Option<String>,
+    pub status: Option<String>,
+    pub notes: Option<String>,
+}
+
 pub fn add_action(connection: &Connection, input: ActionAddInput<'_>) -> Result<(), AppError> {
     ensure_goal_exists(connection, input.goal_id)?;
     if let Some(milestone) = input.milestone_id {
@@ -30,6 +42,43 @@ pub fn add_action(connection: &Connection, input: ActionAddInput<'_>) -> Result<
             input.success_criteria,
             due_date.to_string(),
             now
+        ],
+    )?;
+    Ok(())
+}
+
+pub fn update_action(connection: &Connection, input: ActionUpdateInput<'_>) -> Result<(), AppError> {
+    let due_date = if let Some(due) = input.due {
+        let parsed = date_or_default(Some(due), 3)?;
+        validate_due_range(parsed, 1, 3, "action due date must be within 1..=3 days")?;
+        Some(parsed.to_string())
+    } else {
+        None
+    };
+
+    connection.execute(
+        "UPDATE actions
+         SET title=COALESCE(?1,title),
+             description=COALESCE(?2,description),
+             success_criteria=COALESCE(?3,success_criteria),
+             due_date=COALESCE(?4,due_date),
+             target_value=COALESCE(?5,target_value),
+             target_units=COALESCE(?6,target_units),
+             status=COALESCE(?7,status),
+             notes=COALESCE(?8,notes),
+             updated_at=?9
+         WHERE id=?10",
+        params![
+            input.title,
+            input.description,
+            input.success_criteria,
+            due_date,
+            input.target_value,
+            input.target_units,
+            input.status,
+            input.notes,
+            timestamp(),
+            input.id
         ],
     )?;
     Ok(())
