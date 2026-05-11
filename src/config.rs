@@ -1,7 +1,8 @@
 use crate::error::AppError;
 use std::env;
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+use std::process::Command;
 
 pub const GITIGNORE_CONTENT: &str = ".DS_Store\n*DS_Store\nThumbs.db\nDesktop.ini\n*.db\n*.sqlite\n*.sqlite3\n__trash__\n.Trashes\n*.log\n*.tmp\n*.temp\n*.bak\n*~\n*.swp\n*.swo\n*.jsonl\n";
 
@@ -31,6 +32,18 @@ impl AppPaths {
         if !gitignore_path.exists() {
             fs::write(gitignore_path, GITIGNORE_CONTENT)?;
         }
+        ensure_git_repo(&self.root)?;
         Ok(())
     }
+}
+
+fn ensure_git_repo(root: &Path) -> Result<(), AppError> {
+    if root.join(".git").exists() {
+        return Ok(());
+    }
+    let status = Command::new("git").arg("-C").arg(root).arg("init").arg("-b").arg("main").status()?;
+    if status.success() {
+        return Ok(());
+    }
+    Err(AppError::InvalidInput("failed to initialize git repo"))
 }

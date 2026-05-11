@@ -7,9 +7,11 @@ mod sync;
 use clap::{Args, Parser, Subcommand};
 use config::AppPaths;
 use error::AppError;
-use models::items::{
-    ActionAddInput, add_action, add_burn, add_goal, add_idea, add_milestone, archive_idea, complete_by_id,
-};
+use models::actions::{ActionAddInput, add_action, complete_action};
+use models::burns::{add_burn, complete_burn};
+use models::goals::{add_goal, complete_goal};
+use models::ideas::{add_idea, archive_idea};
+use models::milestones::{add_milestone, complete_milestone};
 use rusqlite::Connection;
 use schema::ensure_schema;
 use std::process::exit;
@@ -145,7 +147,7 @@ fn run() -> Result<(), AppError> {
     let paths = AppPaths::resolve()?;
 
     if has_conflict(&paths)? {
-        println!("Sync conflict detected - manual merge required");
+        println!("Sync conflict detected – manual merge required");
     }
 
     match cli.command {
@@ -191,7 +193,7 @@ fn handle_goals(connection: &Connection, command: ItemCommand) -> Result<bool, A
             Ok(true)
         }
         ItemAction::Complete(args) => {
-            complete_by_id(connection, "goals", &args.id)?;
+            complete_goal(connection, &args.id)?;
             Ok(true)
         }
         ItemAction::List => {
@@ -208,7 +210,7 @@ fn handle_milestones(connection: &Connection, command: ItemCommandWithGoal) -> R
             Ok(true)
         }
         ItemActionWithGoal::Complete(args) => {
-            complete_by_id(connection, "milestones", &args.id)?;
+            complete_milestone(connection, &args.id)?;
             Ok(true)
         }
         ItemActionWithGoal::List => {
@@ -233,7 +235,7 @@ fn handle_actions(connection: &Connection, command: ActionCommand) -> Result<boo
             Ok(true)
         }
         ActionSubcommand::Complete(args) => {
-            complete_by_id(connection, "actions", &args.id)?;
+            complete_action(connection, &args.id)?;
             Ok(true)
         }
         ActionSubcommand::List => {
@@ -250,7 +252,7 @@ fn handle_burns(connection: &Connection, command: ItemCommand) -> Result<bool, A
             Ok(true)
         }
         ItemAction::Complete(args) => {
-            complete_by_id(connection, "burns", &args.id)?;
+            complete_burn(connection, &args.id)?;
             Ok(true)
         }
         ItemAction::List => {
