@@ -5,7 +5,7 @@ use std::io::Error as IoError;
 #[derive(Debug)]
 pub enum AppError {
     Io(IoError),
-    Db(rusqlite::Error),
+    Db(sqlx::Error),
     Json(serde_json::Error),
     InvalidInput(&'static str),
 }
@@ -29,8 +29,8 @@ impl From<IoError> for AppError {
     }
 }
 
-impl From<rusqlite::Error> for AppError {
-    fn from(value: rusqlite::Error) -> Self {
+impl From<sqlx::Error> for AppError {
+    fn from(value: sqlx::Error) -> Self {
         Self::Db(value)
     }
 }

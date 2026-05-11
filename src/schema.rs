@@ -1,5 +1,5 @@
 use crate::error::AppError;
-use rusqlite::Connection;
+use sqlx::SqliteConnection;
 
 const SCHEMA_SQL: &str = "PRAGMA foreign_keys = ON;
 
@@ -92,7 +92,7 @@ CREATE TABLE IF NOT EXISTS settings (
     updated_at TEXT NOT NULL
 );";
 
-pub fn ensure_schema(connection: &Connection) -> Result<(), AppError> {
-    connection.execute_batch(SCHEMA_SQL)?;
+pub async fn ensure_schema(connection: &mut SqliteConnection) -> Result<(), AppError> {
+    sqlx::raw_sql(SCHEMA_SQL).execute(connection).await?;
     Ok(())
 }

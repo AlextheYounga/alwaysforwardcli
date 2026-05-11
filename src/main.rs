@@ -12,13 +12,13 @@ use models::burns::{BurnUpdateInput, add_burn, complete_burn, delete_burn, updat
 use models::goals::{GoalUpdateInput, add_goal, complete_goal, delete_goal, update_goal};
 use models::ideas::{IdeaUpdateInput, add_idea, archive_idea, delete_idea, update_idea};
 use models::milestones::{
-    MilestoneAddInput, MilestoneUpdateInput, add_milestone, complete_milestone, delete_milestone,
-    update_milestone,
+    MilestoneAddInput, MilestoneUpdateInput, add_milestone, complete_milestone, delete_milestone, update_milestone,
 };
 use models::settings::{delete_setting, list, set_setting};
-use rusqlite::Connection;
 use schema::ensure_schema;
+use sqlx::{Connection, Row, SqliteConnection, sqlite::SqliteConnectOptions};
 use std::process::exit;
+use std::str::FromStr;
 use sync::{has_conflict, run_sync_worker, spawn_sync_worker};
 
 #[derive(Parser)]
@@ -205,14 +205,15 @@ struct SettingsDeleteArgs {
     key: String,
 }
 
-fn main() {
-    if let Err(err) = run() {
+#[tokio::main]
+async fn main() {
+    if let Err(err) = run().await {
         eprintln!("{err}");
         exit(1);
     }
 }
 
-fn run() -> Result<(), AppError> {
+async fn run() -> Result<(), AppError> {
     let cli = Cli::parse();
     let paths = AppPaths::resolve()?;
 
@@ -221,67 +222,91 @@ fn run() -> Result<(), AppError> {
     }
 
     match cli.command {
-        Command::Init => init_command(&paths),
-        Command::SyncWorker => run_sync_worker(&paths),
-        command => app_command(&paths, command),
+        Command::Init => init_command(&paths).await,
+        Command::SyncWorker => run_sync_worker(&paths).await,
+        command => app_command(&paths, command).await,
     }
 }
 
-fn init_command(paths: &AppPaths) -> Result<(), AppError> {
+async fn open_connection(paths: &AppPaths) -> Result<SqliteConnection, AppError> {
+    let db_url = format!("sqlite:{}", paths.db_path.display());
+    let options = SqliteConnectOptions::from_str(&db_url)?.create_if_missing(true);
+    let connection = SqliteConnection::connect_with(&options).await?;
+    Ok(connection)
+}
+
+async fn init_command(paths: &AppPaths) -> Result<(), AppError> {
     paths.init_layout()?;
-    let connection = Connection::open(&paths.db_path)?;
-    ensure_schema(&connection)?;
+    let mut connection = open_connection(paths).await?;
+    ensure_schema(&mut connection).await?;
     Ok(())
 }
 
-fn app_command(paths: &AppPaths, command: Command) -> Result<(), AppError> {
+async fn app_command(paths: &AppPaths, command: Command) -> Result<(), AppError> {
     paths.init_layout()?;
-    let connection = Connection::open(&paths.db_path)?;
-    ensure_schema(&connection)?;
+    let mut connection = open_connection(paths).await?;
+    ensure_schema(&mut connection).await?;
 
-    if handle_command(&connection, command)? {
+    if handle_command(&mut connection, command).await? {
         let _ = spawn_sync_worker();
     }
     Ok(())
 }
 
-fn handle_command(connection: &Connection, command: Command) -> Result<bool, AppError> {
+async fn handle_command(connection: &mut SqliteConnection, command: Command) -> Result<bool, AppError> {
     match command {
-        Command::Goals(goal_command) => handle_goals(connection, goal_command),
-        Command::Milestones(milestone_command) => handle_milestones(connection, milestone_command),
-        Command::Actions(action_command) => handle_actions(connection, action_command),
-        Command::Burns(burn_command) => handle_burns(connection, burn_command),
-        Command::Ideas(idea_command) => handle_ideas(connection, idea_command),
-        Command::Settings(settings_command) => handle_settings(connection, settings_command),
+        Command::Goals(goal_command) => handle_goals(connection, goal_command).await,
+        Command::Milestones(milestone_command) => handle_milestones(connection, milestone_command).await,
+        Command::Actions(action_command) => handle_actions(connection, action_command).await,
+        Command::Burns(burn_command) => handle_burns(connection, burn_command).await,
+        Command::Ideas(idea_command) => handle_ideas(connection, idea_command).await,
+        Command::Settings(settings_command) => handle_settings(connection, settings_command).await,
         Command::Init | Command::SyncWorker => Ok(false),
     }
 }
 
-fn handle_goals(connection: &Connection, command: ItemCommand) -> Result<bool, AppError> {
+async fn handle_goals(connection: &mut SqliteConnection, command: ItemCommand) -> Result<bool, AppError> {
     match command.action {
         ItemAction::Add(args) => {
             let Some(success_criteria) = args.success_criteria.as_deref() else {
                 return Err(AppError::InvalidInput("goal requires --success-criteria"));
             };
-            add_goal(connection, &args.title, success_criteria, args.due)?;
+            add_goal(connection, &args.title, success_criteria, args.due).await?;
+            Ok(true)
+        }
+        ItemAction::Update(args) => {
+            update_goal(
+                connection,
+                GoalUpdateInput {
+                    id: &args.id,
+                    title: args.title,
+                    description: args.description,
+                    success_criteria: args.success_criteria,
+                    target_value: args.target_value,
+                    target_units: args.target_units,
+                    status: args.status,
+                    notes: args.notes,
+                },
+            )
+            .await?;
             Ok(true)
         }
         ItemAction::Complete(args) => {
-            complete_goal(connection, &args.id)?;
+            complete_goal(connection, &args.id).await?;
             Ok(true)
         }
         ItemAction::Delete(args) => {
-            delete_goal(connection, &args.id)?;
+            delete_goal(connection, &args.id).await?;
             Ok(true)
         }
         ItemAction::List => {
-            list_table(connection, "goals")?;
+            list_table(connection, "goals").await?;
             Ok(false)
         }
     }
 }
 
-fn handle_milestones(connection: &Connection, command: ItemCommandWithGoal) -> Result<bool, AppError> {
+async fn handle_milestones(connection: &mut SqliteConnection, command: ItemCommandWithGoal) -> Result<bool, AppError> {
     match command.action {
         ItemActionWithGoal::Add(args) => {
             add_milestone(
@@ -292,25 +317,44 @@ fn handle_milestones(connection: &Connection, command: ItemCommandWithGoal) -> R
                     success_criteria: &args.success_criteria,
                     due: args.due,
                 },
-            )?;
+            )
+            .await?;
+            Ok(true)
+        }
+        ItemActionWithGoal::Update(args) => {
+            update_milestone(
+                connection,
+                MilestoneUpdateInput {
+                    id: &args.id,
+                    title: args.title,
+                    description: args.description,
+                    success_criteria: args.success_criteria,
+                    due: args.due,
+                    target_value: args.target_value,
+                    target_units: args.target_units,
+                    status: args.status,
+                    notes: args.notes,
+                },
+            )
+            .await?;
             Ok(true)
         }
         ItemActionWithGoal::Complete(args) => {
-            complete_milestone(connection, &args.id)?;
+            complete_milestone(connection, &args.id).await?;
             Ok(true)
         }
         ItemActionWithGoal::Delete(args) => {
-            delete_milestone(connection, &args.id)?;
+            delete_milestone(connection, &args.id).await?;
             Ok(true)
         }
         ItemActionWithGoal::List => {
-            list_table(connection, "milestones")?;
+            list_table(connection, "milestones").await?;
             Ok(false)
         }
     }
 }
 
-fn handle_actions(connection: &Connection, command: ActionCommand) -> Result<bool, AppError> {
+async fn handle_actions(connection: &mut SqliteConnection, command: ActionCommand) -> Result<bool, AppError> {
     match command.action {
         ActionSubcommand::Add(args) => {
             add_action(
@@ -322,91 +366,144 @@ fn handle_actions(connection: &Connection, command: ActionCommand) -> Result<boo
                     success_criteria: &args.success_criteria,
                     due: args.due,
                 },
-            )?;
+            )
+            .await?;
+            Ok(true)
+        }
+        ActionSubcommand::Update(args) => {
+            update_action(
+                connection,
+                ActionUpdateInput {
+                    id: &args.id,
+                    title: args.title,
+                    description: args.description,
+                    success_criteria: args.success_criteria,
+                    due: args.due,
+                    target_value: args.target_value,
+                    target_units: args.target_units,
+                    status: args.status,
+                    notes: args.notes,
+                },
+            )
+            .await?;
             Ok(true)
         }
         ActionSubcommand::Complete(args) => {
-            complete_action(connection, &args.id)?;
+            complete_action(connection, &args.id).await?;
             Ok(true)
         }
         ActionSubcommand::Delete(args) => {
-            delete_action(connection, &args.id)?;
+            delete_action(connection, &args.id).await?;
             Ok(true)
         }
         ActionSubcommand::List => {
-            list_table(connection, "actions")?;
+            list_table(connection, "actions").await?;
             Ok(false)
         }
     }
 }
 
-fn handle_burns(connection: &Connection, command: ItemCommand) -> Result<bool, AppError> {
+async fn handle_burns(connection: &mut SqliteConnection, command: ItemCommand) -> Result<bool, AppError> {
     match command.action {
         ItemAction::Add(args) => {
-            add_burn(connection, &args.title, args.due)?;
+            add_burn(connection, &args.title, args.due).await?;
+            Ok(true)
+        }
+        ItemAction::Update(args) => {
+            update_burn(
+                connection,
+                BurnUpdateInput {
+                    id: &args.id,
+                    title: args.title,
+                    description: args.description,
+                    success_criteria: args.success_criteria,
+                    due: args.due,
+                    target_value: args.target_value,
+                    target_units: args.target_units,
+                    status: args.status,
+                    notes: args.notes,
+                },
+            )
+            .await?;
             Ok(true)
         }
         ItemAction::Complete(args) => {
-            complete_burn(connection, &args.id)?;
+            complete_burn(connection, &args.id).await?;
             Ok(true)
         }
         ItemAction::Delete(args) => {
-            delete_burn(connection, &args.id)?;
+            delete_burn(connection, &args.id).await?;
             Ok(true)
         }
         ItemAction::List => {
-            list_table(connection, "burns")?;
+            list_table(connection, "burns").await?;
             Ok(false)
         }
     }
 }
 
-fn handle_ideas(connection: &Connection, command: IdeaCommand) -> Result<bool, AppError> {
+async fn handle_ideas(connection: &mut SqliteConnection, command: IdeaCommand) -> Result<bool, AppError> {
     match command.action {
         IdeaAction::Add(args) => {
-            add_idea(connection, &args.title)?;
+            add_idea(connection, &args.title).await?;
+            Ok(true)
+        }
+        IdeaAction::Update(args) => {
+            update_idea(
+                connection,
+                IdeaUpdateInput {
+                    id: &args.id,
+                    title: args.title,
+                    description: args.description,
+                    success_criteria: args.success_criteria,
+                    target_value: args.target_value,
+                    target_units: args.target_units,
+                    status: args.status,
+                    notes: args.notes,
+                },
+            )
+            .await?;
             Ok(true)
         }
         IdeaAction::Archive(args) => {
-            archive_idea(connection, &args.id)?;
+            archive_idea(connection, &args.id).await?;
             Ok(true)
         }
         IdeaAction::Delete(args) => {
-            delete_idea(connection, &args.id)?;
+            delete_idea(connection, &args.id).await?;
             Ok(true)
         }
         IdeaAction::List => {
-            list_table(connection, "ideas")?;
+            list_table(connection, "ideas").await?;
             Ok(false)
         }
     }
 }
 
-fn list_table(connection: &Connection, table: &str) -> Result<(), AppError> {
+async fn list_table(connection: &mut SqliteConnection, table: &str) -> Result<(), AppError> {
     let query = format!("SELECT id,title,status FROM {table} ORDER BY created_at DESC");
-    let mut statement = connection.prepare(query.as_str())?;
-    let mut rows = statement.query([])?;
-    while let Some(row) = rows.next()? {
-        let id: String = row.get(0)?;
-        let title: String = row.get(1)?;
-        let status: String = row.get(2)?;
+    let rows = sqlx::query(&query).fetch_all(&mut *connection).await?;
+    for row in rows {
+        let id = row.get::<String, _>(0);
+        let title = row.get::<String, _>(1);
+        let status = row.get::<String, _>(2);
         println!("{id}\t{status}\t{title}");
     }
     Ok(())
 }
 
-fn handle_settings(connection: &Connection, command: SettingsCommand) -> Result<bool, AppError> {
+async fn handle_settings(connection: &mut SqliteConnection, command: SettingsCommand) -> Result<bool, AppError> {
     match command.action {
         SettingsAction::Set(args) => {
-            set_setting(connection, &args.key, &args.value, &args.value_type)?;
+            set_setting(connection, &args.key, &args.value, &args.value_type).await?;
             Ok(true)
         }
         SettingsAction::Delete(args) => {
-            delete_setting(connection, &args.key)?;
+            delete_setting(connection, &args.key).await?;
             Ok(true)
         }
         SettingsAction::List => {
-            let settings = list(connection)?;
+            let settings = list(connection).await?;
             for (key, value, value_type) in settings {
                 println!("{key}\t{value_type}\t{value}");
             }

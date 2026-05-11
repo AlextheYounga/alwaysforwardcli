@@ -1,12 +1,12 @@
 use crate::config::AppPaths;
 use crate::error::AppError;
-use rusqlite::Connection;
-use rusqlite::types::Value as SqliteValue;
 use serde::Serialize;
+use sqlx::{Column, Connection, Row, SqliteConnection, sqlite::SqliteConnectOptions, sqlite::SqliteRow};
 use std::env::current_exe;
 use std::fs;
 use std::path::Path;
 use std::process::{Command, Stdio};
+use std::str::FromStr;
 
 #[derive(Serialize)]
 struct Export {
@@ -24,15 +24,17 @@ pub fn spawn_sync_worker() -> Result<(), AppError> {
     Ok(())
 }
 
-pub fn run_sync_worker(paths: &AppPaths) -> Result<(), AppError> {
-    let connection = Connection::open(&paths.db_path)?;
+pub async fn run_sync_worker(paths: &AppPaths) -> Result<(), AppError> {
+    let db_url = format!("sqlite:{}", paths.db_path.display());
+    let options = SqliteConnectOptions::from_str(&db_url)?.create_if_missing(true);
+    let mut connection = SqliteConnection::connect_with(&options).await?;
     let export = Export {
-        goals: read_table(&connection, "goals")?,
-        milestones: read_table(&connection, "milestones")?,
-        actions: read_table(&connection, "actions")?,
-        burns: read_table(&connection, "burns")?,
-        ideas: read_table(&connection, "ideas")?,
-        settings: read_table(&connection, "settings")?,
+        goals: read_table(&mut connection, "goals").await?,
+        milestones: read_table(&mut connection, "milestones").await?,
+        actions: read_table(&mut connection, "actions").await?,
+        burns: read_table(&mut connection, "burns").await?,
+        ideas: read_table(&mut connection, "ideas").await?,
+        settings: read_table(&mut connection, "settings").await?,
     };
 
     let temp_path = paths.root.join("db.json.tmp");
@@ -67,19 +69,16 @@ pub fn has_conflict(paths: &AppPaths) -> Result<bool, AppError> {
     Ok(false)
 }
 
-fn read_table(connection: &Connection, table: &str) -> Result<Vec<serde_json::Value>, AppError> {
+async fn read_table(connection: &mut SqliteConnection, table: &str) -> Result<Vec<serde_json::Value>, AppError> {
     let query = format!("SELECT * FROM {table}");
-    let mut statement = connection.prepare(query.as_str())?;
-    let column_names: Vec<String> = statement.column_names().into_iter().map(str::to_string).collect();
-
-    let mut rows = statement.query([])?;
+    let rows = sqlx::query(&query).fetch_all(&mut *connection).await?;
     let mut out = Vec::new();
 
-    while let Some(row) = rows.next()? {
+    for row in rows {
         let mut object = serde_json::Map::new();
-        for (index, name) in column_names.iter().enumerate() {
-            let value: SqliteValue = row.get(index)?;
-            object.insert(name.clone(), sqlite_value_to_json(value));
+        let columns = row.columns();
+        for (index, column) in columns.iter().enumerate() {
+            object.insert(column.name().to_string(), sqlite_value_to_json(&row, index));
         }
         out.push(serde_json::Value::Object(object));
     }
@@ -87,13 +86,17 @@ fn read_table(connection: &Connection, table: &str) -> Result<Vec<serde_json::Va
     Ok(out)
 }
 
-fn sqlite_value_to_json(value: SqliteValue) -> serde_json::Value {
-    match value {
-        SqliteValue::Integer(number) => serde_json::Value::from(number),
-        SqliteValue::Real(number) => serde_json::Value::from(number),
-        SqliteValue::Text(text) => serde_json::Value::from(text),
-        SqliteValue::Null | SqliteValue::Blob(_) => serde_json::Value::Null,
+fn sqlite_value_to_json(row: &SqliteRow, index: usize) -> serde_json::Value {
+    if let Ok(value) = row.try_get::<Option<i64>, _>(index) {
+        return value.map_or(serde_json::Value::Null, serde_json::Value::from);
     }
+    if let Ok(value) = row.try_get::<Option<f64>, _>(index) {
+        return value.map_or(serde_json::Value::Null, serde_json::Value::from);
+    }
+    if let Ok(value) = row.try_get::<Option<String>, _>(index) {
+        return value.map_or(serde_json::Value::Null, serde_json::Value::from);
+    }
+    serde_json::Value::Null
 }
 
 fn run_git<const N: usize>(root: &Path, args: [&str; N]) -> Result<(), AppError> {

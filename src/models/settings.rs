@@ -1,35 +1,47 @@
 use crate::error::AppError;
 use crate::models::common::{new_id, timestamp};
-use rusqlite::{Connection, params};
+use sqlx::{Row, SqliteConnection};
 
-pub fn set_setting(connection: &Connection, key: &str, value: &str, value_type: &str) -> Result<(), AppError> {
+pub async fn set_setting(
+    connection: &mut SqliteConnection,
+    key: &str,
+    value: &str,
+    value_type: &str,
+) -> Result<(), AppError> {
     let now = timestamp();
-    connection.execute(
+    sqlx::query(
         "INSERT INTO settings (id,key,value,type,properties,created_at,updated_at)
          VALUES (?1,?2,?3,?4,NULL,?5,?5)
          ON CONFLICT(key) DO UPDATE SET value=excluded.value, type=excluded.type, updated_at=excluded.updated_at",
-        params![new_id(), key, value, value_type, now],
-    )?;
+    )
+    .bind(new_id())
+    .bind(key)
+    .bind(value)
+    .bind(value_type)
+    .bind(now)
+    .execute(&mut *connection)
+    .await?;
     Ok(())
 }
 
-pub fn delete_setting(connection: &Connection, key: &str) -> Result<(), AppError> {
-    connection.execute("DELETE FROM settings WHERE key=?1", params![key])?;
+pub async fn delete_setting(connection: &mut SqliteConnection, key: &str) -> Result<(), AppError> {
+    sqlx::query("DELETE FROM settings WHERE key=?1").bind(key).execute(&mut *connection).await?;
     Ok(())
 }
 
-pub fn list(connection: &Connection) -> Result<Vec<(String, String, String)>, AppError> {
-    let mut statement = connection.prepare("SELECT key, value, type FROM settings ORDER BY key ASC")?;
-    let rows = statement.query_map([], |row| {
-        let key: String = row.get(0)?;
-        let value: String = row.get(1)?;
-        let value_type: String = row.get(2)?;
-        Ok((key, value, value_type))
-    })?;
+pub async fn list(connection: &mut SqliteConnection) -> Result<Vec<(String, String, String)>, AppError> {
+    let rows =
+        sqlx::query("SELECT key, value, type FROM settings ORDER BY key ASC").fetch_all(&mut *connection).await?;
 
-    let mut settings = Vec::new();
-    for row in rows {
-        settings.push(row?);
-    }
+    let settings = rows
+        .into_iter()
+        .map(|row| {
+            let key = row.get::<String, _>(0);
+            let value = row.get::<String, _>(1);
+            let value_type = row.get::<String, _>(2);
+            (key, value, value_type)
+        })
+        .collect();
+
     Ok(settings)
 }
