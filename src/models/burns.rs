@@ -7,8 +7,8 @@ pub fn add_burn(connection: &Connection, title: &str, due: Option<String>) -> Re
     validate_due_range(due_date, 0, 3, "burn due date must be within 0..=3 days")?;
     let now = timestamp();
     connection.execute(
-        "INSERT INTO burns (id,title,description,due_date,completed_date,target_value,target_units,status,notes,created_at,updated_at)
-         VALUES (?1,?2,'',?3,NULL,NULL,NULL,'BACKLOG','',?4,?4)",
+        "INSERT INTO burns (id,title,description,success_criteria,due_date,completed_date,target_value,target_units,status,notes,created_at,updated_at)
+         VALUES (?1,?2,'',NULL,?3,NULL,NULL,NULL,'BACKLOG','',?4,?4)",
         params![new_id(), title, due_date.to_string(), now],
     )?;
     Ok(())

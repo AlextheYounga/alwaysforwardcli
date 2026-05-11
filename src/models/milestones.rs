@@ -2,15 +2,29 @@ use crate::error::AppError;
 use crate::models::common::{date_or_default, new_id, timestamp, validate_due_range};
 use rusqlite::{Connection, OptionalExtension, params};
 
-pub fn add_milestone(connection: &Connection, goal_id: &str, title: &str, due: Option<String>) -> Result<(), AppError> {
-    ensure_goal_exists(connection, goal_id)?;
-    let due_date = date_or_default(due, 14)?;
+pub struct MilestoneAddInput<'a> {
+    pub goal_id: &'a str,
+    pub title: &'a str,
+    pub success_criteria: &'a str,
+    pub due: Option<String>,
+}
+
+pub fn add_milestone(connection: &Connection, input: MilestoneAddInput<'_>) -> Result<(), AppError> {
+    ensure_goal_exists(connection, input.goal_id)?;
+    let due_date = date_or_default(input.due, 14)?;
     validate_due_range(due_date, 14, 28, "milestone due date must be within 14..=28 days")?;
     let now = timestamp();
     connection.execute(
-        "INSERT INTO milestones (id,goal_id,title,description,due_date,completed_date,target_value,target_units,status,notes,created_at,updated_at)
-         VALUES (?1,?2,?3,'',?4,NULL,NULL,NULL,'BACKLOG','',?5,?5)",
-        params![new_id(), goal_id, title, due_date.to_string(), now],
+        "INSERT INTO milestones (id,goal_id,title,description,success_criteria,due_date,completed_date,target_value,target_units,status,notes,created_at,updated_at)
+         VALUES (?1,?2,?3,'',?4,?5,NULL,NULL,NULL,'BACKLOG','',?6,?6)",
+        params![
+            new_id(),
+            input.goal_id,
+            input.title,
+            input.success_criteria,
+            due_date.to_string(),
+            now
+        ],
     )?;
     Ok(())
 }

@@ -5,8 +5,8 @@ use rusqlite::{Connection, params};
 pub fn add_idea(connection: &Connection, title: &str) -> Result<(), AppError> {
     let now = timestamp();
     connection.execute(
-        "INSERT INTO ideas (id,title,description,target_value,target_units,status,notes,created_at,updated_at)
-         VALUES (?1,?2,'',NULL,NULL,'ACTIVE','',?3,?3)",
+        "INSERT INTO ideas (id,title,description,success_criteria,target_value,target_units,status,notes,created_at,updated_at)
+         VALUES (?1,?2,'',NULL,NULL,NULL,'ACTIVE','',?3,?3)",
         params![new_id(), title, now],
     )?;
     Ok(())

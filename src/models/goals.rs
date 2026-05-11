@@ -3,7 +3,12 @@ use crate::models::common::{date_or_default, new_id, timestamp, validate_due_ran
 use chrono::Utc;
 use rusqlite::{Connection, params};
 
-pub fn add_goal(connection: &Connection, title: &str, due: Option<String>) -> Result<(), AppError> {
+pub fn add_goal(
+    connection: &Connection,
+    title: &str,
+    success_criteria: &str,
+    due: Option<String>,
+) -> Result<(), AppError> {
     let active_count: i64 =
         connection.query_row("SELECT COUNT(*) FROM goals WHERE status='ACTIVE'", [], |row| row.get(0))?;
     if active_count >= 3 {
@@ -15,9 +20,9 @@ pub fn add_goal(connection: &Connection, title: &str, due: Option<String>) -> Re
 
     let now = timestamp();
     connection.execute(
-        "INSERT INTO goals (id,title,description,due_date,completed_date,target_value,target_units,status,notes,created_at,updated_at)
-         VALUES (?1,?2,'',?3,NULL,NULL,NULL,'ACTIVE','',?4,?4)",
-        params![new_id(), title, due_date.to_string(), now],
+        "INSERT INTO goals (id,title,description,success_criteria,due_date,completed_date,target_value,target_units,status,notes,created_at,updated_at)
+         VALUES (?1,?2,'',?3,?4,NULL,NULL,NULL,'ACTIVE','',?5,?5)",
+        params![new_id(), title, success_criteria, due_date.to_string(), now],
     )?;
     Ok(())
 }

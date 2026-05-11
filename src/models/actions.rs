@@ -7,6 +7,7 @@ pub struct ActionAddInput<'a> {
     pub goal_id: &'a str,
     pub milestone_id: Option<&'a str>,
     pub title: &'a str,
+    pub success_criteria: &'a str,
     pub due: Option<String>,
 }
 
@@ -19,13 +20,14 @@ pub fn add_action(connection: &Connection, input: ActionAddInput<'_>) -> Result<
     validate_due_range(due_date, 1, 3, "action due date must be within 1..=3 days")?;
     let now = timestamp();
     connection.execute(
-        "INSERT INTO actions (id,goal_id,milestone_id,title,description,due_date,completed_date,target_value,target_units,status,notes,created_at,updated_at)
-         VALUES (?1,?2,?3,?4,'',?5,NULL,NULL,NULL,'BACKLOG','',?6,?6)",
+        "INSERT INTO actions (id,goal_id,milestone_id,title,description,success_criteria,due_date,completed_date,target_value,target_units,status,notes,created_at,updated_at)
+         VALUES (?1,?2,?3,?4,'',?5,?6,NULL,NULL,NULL,'BACKLOG','',?7,?7)",
         params![
             new_id(),
             input.goal_id,
             input.milestone_id,
             input.title,
+            input.success_criteria,
             due_date.to_string(),
             now
         ],

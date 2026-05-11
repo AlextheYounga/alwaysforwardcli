@@ -11,7 +11,7 @@ use models::actions::{ActionAddInput, add_action, complete_action};
 use models::burns::{add_burn, complete_burn};
 use models::goals::{add_goal, complete_goal};
 use models::ideas::{add_idea, archive_idea};
-use models::milestones::{add_milestone, complete_milestone};
+use models::milestones::{MilestoneAddInput, add_milestone, complete_milestone};
 use models::settings::{delete_setting, list, set_setting};
 use rusqlite::Connection;
 use schema::ensure_schema;
@@ -107,6 +107,8 @@ struct ItemAddArgs {
     #[arg(long)]
     title: String,
     #[arg(long)]
+    success_criteria: Option<String>,
+    #[arg(long)]
     due: Option<String>,
 }
 
@@ -116,6 +118,8 @@ struct ItemAddWithGoalArgs {
     goal_id: String,
     #[arg(long)]
     title: String,
+    #[arg(long)]
+    success_criteria: String,
     #[arg(long)]
     due: Option<String>,
 }
@@ -128,6 +132,8 @@ struct ActionAddArgs {
     milestone_id: Option<String>,
     #[arg(long)]
     title: String,
+    #[arg(long)]
+    success_criteria: String,
     #[arg(long)]
     due: Option<String>,
 }
@@ -221,7 +227,10 @@ fn handle_command(connection: &Connection, command: Command) -> Result<bool, App
 fn handle_goals(connection: &Connection, command: ItemCommand) -> Result<bool, AppError> {
     match command.action {
         ItemAction::Add(args) => {
-            add_goal(connection, &args.title, args.due)?;
+            let Some(success_criteria) = args.success_criteria.as_deref() else {
+                return Err(AppError::InvalidInput("goal requires --success-criteria"));
+            };
+            add_goal(connection, &args.title, success_criteria, args.due)?;
             Ok(true)
         }
         ItemAction::Complete(args) => {
@@ -238,7 +247,15 @@ fn handle_goals(connection: &Connection, command: ItemCommand) -> Result<bool, A
 fn handle_milestones(connection: &Connection, command: ItemCommandWithGoal) -> Result<bool, AppError> {
     match command.action {
         ItemActionWithGoal::Add(args) => {
-            add_milestone(connection, &args.goal_id, &args.title, args.due)?;
+            add_milestone(
+                connection,
+                MilestoneAddInput {
+                    goal_id: &args.goal_id,
+                    title: &args.title,
+                    success_criteria: &args.success_criteria,
+                    due: args.due,
+                },
+            )?;
             Ok(true)
         }
         ItemActionWithGoal::Complete(args) => {
@@ -261,6 +278,7 @@ fn handle_actions(connection: &Connection, command: ActionCommand) -> Result<boo
                     goal_id: &args.goal_id,
                     milestone_id: args.milestone_id.as_deref(),
                     title: &args.title,
+                    success_criteria: &args.success_criteria,
                     due: args.due,
                 },
             )?;

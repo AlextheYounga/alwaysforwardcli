@@ -52,7 +52,7 @@ fn milestone_without_goal_fails() {
 fn fourth_active_goal_fails() {
     let home = new_home("goal-limit");
     for title in ["g1", "g2", "g3"] {
-        let output_result = run(&home, &["goals", "add", "--title", title]);
+        let output_result = run(&home, &["goals", "add", "--title", title, "--success-criteria", "done"]);
         assert!(output_result.is_ok());
         if let Ok(output) = output_result {
             assert!(output.status.success());
