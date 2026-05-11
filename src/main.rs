@@ -12,6 +12,7 @@ use models::burns::{add_burn, complete_burn};
 use models::goals::{add_goal, complete_goal};
 use models::ideas::{add_idea, archive_idea};
 use models::milestones::{add_milestone, complete_milestone};
+use models::settings::{delete_setting, list, set_setting};
 use rusqlite::Connection;
 use schema::ensure_schema;
 use std::process::exit;
@@ -33,6 +34,7 @@ enum Command {
     Actions(ActionCommand),
     Burns(ItemCommand),
     Ideas(IdeaCommand),
+    Settings(SettingsCommand),
 }
 
 #[derive(Subcommand)]
@@ -80,10 +82,23 @@ struct IdeaCommand {
     action: IdeaAction,
 }
 
+#[derive(Args)]
+struct SettingsCommand {
+    #[command(subcommand)]
+    action: SettingsAction,
+}
+
 #[derive(Subcommand)]
 enum IdeaAction {
     Add(IdeaAddArgs),
     Archive(ArchiveArgs),
+    List,
+}
+
+#[derive(Subcommand)]
+enum SettingsAction {
+    Set(SettingsSetArgs),
+    Delete(SettingsDeleteArgs),
     List,
 }
 
@@ -135,6 +150,22 @@ struct ArchiveArgs {
     id: String,
 }
 
+#[derive(Args)]
+struct SettingsSetArgs {
+    #[arg(long)]
+    key: String,
+    #[arg(long)]
+    value: String,
+    #[arg(long = "type")]
+    value_type: String,
+}
+
+#[derive(Args)]
+struct SettingsDeleteArgs {
+    #[arg(long)]
+    key: String,
+}
+
 fn main() {
     if let Err(err) = run() {
         eprintln!("{err}");
@@ -182,6 +213,7 @@ fn handle_command(connection: &Connection, command: Command) -> Result<bool, App
         Command::Actions(action_command) => handle_actions(connection, action_command),
         Command::Burns(burn_command) => handle_burns(connection, burn_command),
         Command::Ideas(idea_command) => handle_ideas(connection, idea_command),
+        Command::Settings(settings_command) => handle_settings(connection, settings_command),
         Command::Init | Command::SyncWorker => Ok(false),
     }
 }
@@ -290,4 +322,24 @@ fn list_table(connection: &Connection, table: &str) -> Result<(), AppError> {
         println!("{id}\t{status}\t{title}");
     }
     Ok(())
+}
+
+fn handle_settings(connection: &Connection, command: SettingsCommand) -> Result<bool, AppError> {
+    match command.action {
+        SettingsAction::Set(args) => {
+            set_setting(connection, &args.key, &args.value, &args.value_type)?;
+            Ok(true)
+        }
+        SettingsAction::Delete(args) => {
+            delete_setting(connection, &args.key)?;
+            Ok(true)
+        }
+        SettingsAction::List => {
+            let settings = list(connection)?;
+            for (key, value, value_type) in settings {
+                println!("{key}\t{value_type}\t{value}");
+            }
+            Ok(false)
+        }
+    }
 }

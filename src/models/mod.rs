@@ -4,3 +4,4 @@ pub mod common;
 pub mod goals;
 pub mod ideas;
 pub mod milestones;
+pub mod settings;
