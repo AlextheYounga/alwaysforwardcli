@@ -26,10 +26,20 @@ fn run(home: &PathBuf, args: &[&str]) -> Result<Output, IoError> {
     Command::new(bin_path()).args(args).env("ALWAYSFORWARD_HOME", home).output()
 }
 
+fn assert_success(output_result: Result<Output, IoError>) -> Option<Output> {
+    if let Ok(output) = output_result {
+        assert!(output.status.success());
+        return Some(output);
+    }
+    assert!(output_result.is_ok());
+    None
+}
+
 #[test]
 fn goal_due_date_over_90_days_fails() {
     let home = new_home("goal-due");
-    let output_result = run(&home, &["goals", "add", "--title", "Too far", "--due", "2099-01-01"]);
+    let output_result =
+        run(&home, &["goals", "add", "--title", "Too far", "--success-criteria", "done", "--due", "2099-01-01"]);
     assert!(output_result.is_ok());
     if let Ok(output) = output_result {
         assert!(!output.status.success());
@@ -58,10 +68,42 @@ fn fourth_active_goal_fails() {
             assert!(output.status.success());
         }
     }
-    let output_result = run(&home, &["goals", "add", "--title", "g4"]);
+    let output_result = run(&home, &["goals", "add", "--title", "g4", "--success-criteria", "done"]);
     assert!(output_result.is_ok());
     if let Ok(output) = output_result {
         assert!(!output.status.success());
     }
+    let _ = fs::remove_dir_all(home);
+}
+
+#[test]
+fn activating_completed_goal_when_three_active_fails() {
+    let home = new_home("goal-activate-limit");
+
+    for title in ["g1", "g2", "g3"] {
+        let _ = assert_success(run(&home, &["goals", "add", "--title", title, "--success-criteria", "done"]));
+    }
+
+    let mut goal_id = String::new();
+    if let Some(output) = assert_success(run(&home, &["goals", "list"])) {
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        if let Some(first_line) = stdout.lines().find(|line| line.contains('\t'))
+            && let Some(id) = first_line.split('\t').next()
+        {
+            goal_id = id.to_string();
+        }
+    }
+    assert!(!goal_id.is_empty());
+
+    let _ = assert_success(run(&home, &["goals", "complete", "--id", &goal_id]));
+
+    let _ = assert_success(run(&home, &["goals", "add", "--title", "g4", "--success-criteria", "done"]));
+
+    let activate_result = run(&home, &["goals", "update", "--id", &goal_id, "--status", "ACTIVE"]);
+    assert!(activate_result.is_ok());
+    if let Ok(output) = activate_result {
+        assert!(!output.status.success());
+    }
+
     let _ = fs::remove_dir_all(home);
 }

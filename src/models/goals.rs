@@ -45,6 +45,21 @@ pub async fn add_goal(
 }
 
 pub async fn update_goal(connection: &mut SqliteConnection, input: GoalUpdateInput<'_>) -> Result<(), AppError> {
+    if input.status.as_deref() == Some("ACTIVE") {
+        let current_status = sqlx::query_scalar::<_, String>("SELECT status FROM goals WHERE id=?1")
+            .bind(input.id)
+            .fetch_one(&mut *connection)
+            .await?;
+        if current_status != "ACTIVE" {
+            let active_count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM goals WHERE status='ACTIVE'")
+                .fetch_one(&mut *connection)
+                .await?;
+            if active_count >= 3 {
+                return Err(AppError::InvalidInput("at most 3 active goals are allowed"));
+            }
+        }
+    }
+
     sqlx::query(
         "UPDATE goals
          SET title=COALESCE(?1,title),
