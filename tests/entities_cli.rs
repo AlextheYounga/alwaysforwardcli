@@ -1,0 +1,128 @@
+use std::env::{current_dir, temp_dir};
+use std::fs;
+use std::path::PathBuf;
+use std::process::{Command, Output, id};
+
+fn bin_path() -> PathBuf {
+    let mut path = match current_dir() {
+        Ok(current_dir) => current_dir,
+        Err(_) => PathBuf::from("."),
+    };
+    path.push("target");
+    path.push("debug");
+    path.push("alwaysforward");
+    path
+}
+
+fn new_home(name: &str) -> PathBuf {
+    let dir = temp_dir().join(format!("alwaysforward-{name}-{}", id()));
+    let _ = fs::remove_dir_all(&dir);
+    let _ = fs::create_dir_all(&dir);
+    dir
+}
+
+fn run(home: &PathBuf, args: &[&str]) -> Output {
+    let output_result = Command::new(bin_path()).args(args).env("ALWAYSFORWARD_HOME", home).output();
+    assert!(output_result.is_ok());
+    output_result.unwrap_or_else(|_| unreachable!())
+}
+
+fn first_id(output: &Output) -> Option<String> {
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let first_line = stdout.lines().find(|line| line.contains('\t'))?;
+    first_line.split('\t').next().map(str::to_string)
+}
+
+#[test]
+fn milestones_actions_burns_and_ideas_support_full_cli_flow() {
+    let home = new_home("entity-flow");
+
+    let goal_output = run(&home, &["goals", "add", "--title", "goal", "--success-criteria", "done"]);
+    assert!(goal_output.status.success());
+
+    let goals_list = run(&home, &["goals", "list"]);
+    assert!(goals_list.status.success());
+    let goal_id = first_id(&goals_list).unwrap_or_default();
+    assert!(!goal_id.is_empty());
+
+    let milestone_add =
+        run(&home, &["milestones", "add", "--goal-id", &goal_id, "--title", "ms", "--success-criteria", "done"]);
+    assert!(milestone_add.status.success());
+    let milestone_list = run(&home, &["milestones", "list"]);
+    assert!(milestone_list.status.success());
+    let milestone_id = first_id(&milestone_list).unwrap_or_default();
+    assert!(!milestone_id.is_empty());
+
+    let milestone_update =
+        run(&home, &["milestones", "update", "--id", &milestone_id, "--description", "updated", "--notes", "note"]);
+    assert!(milestone_update.status.success());
+
+    let milestone_complete = run(&home, &["milestones", "complete", "--id", &milestone_id]);
+    assert!(milestone_complete.status.success());
+
+    let action_add = run(
+        &home,
+        &[
+            "actions",
+            "add",
+            "--goal-id",
+            &goal_id,
+            "--milestone-id",
+            &milestone_id,
+            "--title",
+            "act",
+            "--success-criteria",
+            "done",
+        ],
+    );
+    assert!(action_add.status.success());
+    let action_list = run(&home, &["actions", "list"]);
+    assert!(action_list.status.success());
+    let action_id = first_id(&action_list).unwrap_or_default();
+    assert!(!action_id.is_empty());
+
+    let action_update =
+        run(&home, &["actions", "update", "--id", &action_id, "--description", "updated", "--notes", "note"]);
+    assert!(action_update.status.success());
+
+    let action_complete = run(&home, &["actions", "complete", "--id", &action_id]);
+    assert!(action_complete.status.success());
+
+    let burn_add = run(&home, &["burns", "add", "--title", "burn"]);
+    assert!(burn_add.status.success());
+    let burn_list = run(&home, &["burns", "list"]);
+    assert!(burn_list.status.success());
+    let burn_id = first_id(&burn_list).unwrap_or_default();
+    assert!(!burn_id.is_empty());
+
+    let burn_update =
+        run(&home, &["burns", "update", "--id", &burn_id, "--description", "updated", "--success-criteria", "done"]);
+    assert!(burn_update.status.success());
+
+    let burn_complete = run(&home, &["burns", "complete", "--id", &burn_id]);
+    assert!(burn_complete.status.success());
+
+    let idea_add = run(&home, &["ideas", "add", "--title", "idea"]);
+    assert!(idea_add.status.success());
+    let idea_list = run(&home, &["ideas", "list"]);
+    assert!(idea_list.status.success());
+    let idea_id = first_id(&idea_list).unwrap_or_default();
+    assert!(!idea_id.is_empty());
+
+    let idea_update = run(&home, &["ideas", "update", "--id", &idea_id, "--description", "updated", "--notes", "note"]);
+    assert!(idea_update.status.success());
+
+    let idea_archive = run(&home, &["ideas", "archive", "--id", &idea_id]);
+    assert!(idea_archive.status.success());
+
+    let action_delete = run(&home, &["actions", "delete", "--id", &action_id]);
+    assert!(action_delete.status.success());
+    let milestone_delete = run(&home, &["milestones", "delete", "--id", &milestone_id]);
+    assert!(milestone_delete.status.success());
+    let burn_delete = run(&home, &["burns", "delete", "--id", &burn_id]);
+    assert!(burn_delete.status.success());
+    let idea_delete = run(&home, &["ideas", "delete", "--id", &idea_id]);
+    assert!(idea_delete.status.success());
+
+    let _ = fs::remove_dir_all(home);
+}

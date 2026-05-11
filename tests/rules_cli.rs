@@ -50,10 +50,24 @@ fn goal_due_date_over_90_days_fails() {
 #[test]
 fn milestone_without_goal_fails() {
     let home = new_home("ms-goal");
-    let output_result = run(&home, &["milestones", "add", "--goal-id", "01JTESTNOTREALID0000000000", "--title", "ms"]);
+    let output_result = run(
+        &home,
+        &[
+            "milestones",
+            "add",
+            "--goal-id",
+            "01JTESTNOTREALID0000000000",
+            "--title",
+            "ms",
+            "--success-criteria",
+            "done",
+        ],
+    );
     assert!(output_result.is_ok());
     if let Ok(output) = output_result {
         assert!(!output.status.success());
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(stderr.contains("goal_id does not exist"));
     }
     let _ = fs::remove_dir_all(home);
 }

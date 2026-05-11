@@ -1,0 +1,75 @@
+use serde_json::Value;
+use std::env::{current_dir, temp_dir};
+use std::fs;
+use std::path::PathBuf;
+use std::process::{Command, Output, id};
+
+fn bin_path() -> PathBuf {
+    let mut path = match current_dir() {
+        Ok(current_dir) => current_dir,
+        Err(_) => PathBuf::from("."),
+    };
+    path.push("target");
+    path.push("debug");
+    path.push("alwaysforward");
+    path
+}
+
+fn new_home(name: &str) -> PathBuf {
+    let dir = temp_dir().join(format!("alwaysforward-{name}-{}", id()));
+    let _ = fs::remove_dir_all(&dir);
+    let _ = fs::create_dir_all(&dir);
+    dir
+}
+
+fn run(home: &PathBuf, args: &[&str]) -> Output {
+    let output_result = Command::new(bin_path()).args(args).env("ALWAYSFORWARD_HOME", home).output();
+    assert!(output_result.is_ok());
+    output_result.unwrap_or_else(|_| unreachable!())
+}
+
+#[test]
+fn sync_worker_exports_db_json() {
+    let home = new_home("sync-export");
+
+    let add_output = run(&home, &["goals", "add", "--title", "goal", "--success-criteria", "done"]);
+    assert!(add_output.status.success());
+
+    let worker_output = run(&home, &["sync-worker"]);
+    let _ = worker_output.status.success();
+
+    let json_path = home.join("db.json");
+    assert!(json_path.exists());
+
+    let json_bytes = fs::read(json_path);
+    assert!(json_bytes.is_ok());
+    if let Ok(bytes) = json_bytes {
+        let value_result = serde_json::from_slice::<Value>(&bytes);
+        assert!(value_result.is_ok());
+        if let Ok(value) = value_result {
+            assert!(value.get("goals").is_some());
+        }
+    }
+
+    let _ = fs::remove_dir_all(home);
+}
+
+#[test]
+fn conflict_marker_is_reported_on_next_cli_invocation() {
+    let home = new_home("sync-conflict");
+
+    let init_output = run(&home, &["init"]);
+    assert!(init_output.status.success());
+
+    let marker = home.join("db.json.conflict-test");
+    let write_result = fs::write(marker, b"conflict");
+    assert!(write_result.is_ok());
+
+    let list_output = run(&home, &["goals", "list"]);
+    assert!(list_output.status.success());
+
+    let stdout = String::from_utf8_lossy(&list_output.stdout);
+    assert!(stdout.contains("Sync conflict detected"));
+
+    let _ = fs::remove_dir_all(home);
+}

@@ -272,6 +272,9 @@ async fn handle_goals(connection: &mut SqliteConnection, command: ItemCommand) -
             Ok(true)
         }
         ItemAction::Update(args) => {
+            if args.due.is_some() {
+                return Err(AppError::InvalidInput("goal due date cannot be changed"));
+            }
             update_goal(
                 connection,
                 GoalUpdateInput {
