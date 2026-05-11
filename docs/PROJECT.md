@@ -44,6 +44,8 @@ A full-screen TUI (`ratatui`) is planned as a second interface. All data lives i
 - TUI using `ratatui`.
 - SQLite database with `rusqlite` (and typed Structs for models).
 - Data will be synced using `git`, which we may use `git2` to handle this programmatically. 
+- All CRUD logic should be stored in a models/ folder with an individual model for each table.
+- We want a dedicated `schema.rs` file to handle the db schema so we have a centralized location for db shape.
 
 ### Config Folder
 - Located at `$HOME/.config/alwaysforward/`
