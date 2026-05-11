@@ -38,11 +38,11 @@ Ideas have no due date and are not linked to Goals.
 
 ## Architecture
 This is a personal, terminal-centric tool. The first implementation is a CLI (using `clap` + `console`).  
-A full-screen TUI (`ratatui`) is planned as a second interface. All data lives in SQLite (`rusqlite`) and is kept in sync across machines via a git-backed `db.json` export.
+A full-screen TUI (`ratatui`) is planned as a second interface. All data lives in SQLite (`sqlx` with SQLite driver) and is kept in sync across machines via a git-backed `db.json` export.
 
 - CLI using `clap` and `console`.
 - TUI using `ratatui`.
-- SQLite database with `rusqlite` (and typed Structs for models).
+- SQLite database with `sqlx` (SQLite driver) and async query execution.
 - Data will be synced using `git`, which we may use `git2` to handle this programmatically. 
 - All CRUD logic should be stored in a models/ folder with an individual model for each table.
 - We want a dedicated `schema.rs` file to handle the db schema so we have a centralized location for db shape.
@@ -97,7 +97,7 @@ __trash__
 
 ### Database
 - All tables will **use ULID ids, not autoincrements**
-- We will use sqlite using `rusqlite`
+- We will use sqlite using `sqlx` (SQLite driver)
 - Database lives in app folder at `$HOME/.config/alwaysforward/alwaysforward.db`
 
 **Enums**:
