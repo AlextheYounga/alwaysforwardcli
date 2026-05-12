@@ -16,6 +16,8 @@ struct Export {
     burns: Vec<serde_json::Value>,
     ideas: Vec<serde_json::Value>,
     settings: Vec<serde_json::Value>,
+    memories: Vec<serde_json::Value>,
+    memory_tags: Vec<serde_json::Value>,
 }
 
 pub fn spawn_sync_worker() -> Result<(), AppError> {
@@ -33,6 +35,8 @@ pub async fn run_sync_worker(paths: &AppPaths) -> Result<(), AppError> {
         burns: read_table(&mut connection, "burns").await?,
         ideas: read_table(&mut connection, "ideas").await?,
         settings: read_table(&mut connection, "settings").await?,
+        memories: read_table(&mut connection, "memories").await?,
+        memory_tags: read_table(&mut connection, "memory_tags").await?,
     };
 
     let temp_path = paths.root.join("db.json.tmp");

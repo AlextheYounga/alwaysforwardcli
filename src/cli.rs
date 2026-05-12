@@ -17,6 +17,7 @@ pub enum Command {
     Burns(ItemCommand),
     Ideas(IdeaCommand),
     Settings(SettingsCommand),
+    Memory(MemoryCommand),
 }
 
 #[derive(Subcommand)]
@@ -95,6 +96,21 @@ pub enum SettingsAction {
     Set(SettingsSetArgs),
     Delete(SettingsDeleteArgs),
     List,
+}
+
+#[derive(Args)]
+pub struct MemoryCommand {
+    #[command(subcommand)]
+    pub action: MemoryAction,
+}
+
+#[derive(Subcommand)]
+pub enum MemoryAction {
+    Store(MemoryStoreArgs),
+    Recall(MemoryRecallArgs),
+    Get(MemoryGetArgs),
+    List(MemoryListArgs),
+    Delete(MemoryDeleteArgs),
 }
 
 #[derive(Args)]
@@ -193,6 +209,44 @@ pub struct SettingsSetArgs {
 
 #[derive(Args)]
 pub struct SettingsDeleteArgs {
+    #[arg(long)]
+    pub key: String,
+}
+
+#[derive(Args)]
+pub struct MemoryStoreArgs {
+    #[arg(long)]
+    pub key: String,
+    #[arg(long)]
+    pub content: String,
+    #[arg(long = "tag")]
+    pub tags: Vec<String>,
+}
+
+#[derive(Args)]
+pub struct MemoryRecallArgs {
+    #[arg(long)]
+    pub query: String,
+    #[arg(long)]
+    pub tag: Option<String>,
+    #[arg(long, default_value_t = 10)]
+    pub limit: i64,
+}
+
+#[derive(Args)]
+pub struct MemoryGetArgs {
+    #[arg(long)]
+    pub key: String,
+}
+
+#[derive(Args)]
+pub struct MemoryListArgs {
+    #[arg(long)]
+    pub tag: Option<String>,
+}
+
+#[derive(Args)]
+pub struct MemoryDeleteArgs {
     #[arg(long)]
     pub key: String,
 }

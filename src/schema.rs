@@ -94,7 +94,26 @@ CREATE TABLE IF NOT EXISTS settings (
     properties TEXT,
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
-);";
+);
+
+CREATE TABLE IF NOT EXISTS memories (
+    id TEXT PRIMARY KEY,
+    key TEXT NOT NULL UNIQUE,
+    content TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_memories_updated_at ON memories(updated_at DESC);
+
+CREATE TABLE IF NOT EXISTS memory_tags (
+    memory_id TEXT NOT NULL,
+    tag TEXT NOT NULL,
+    PRIMARY KEY (memory_id, tag),
+    FOREIGN KEY (memory_id) REFERENCES memories(id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_memory_tags_tag ON memory_tags(tag);";
 
 pub async fn ensure_schema(connection: &mut SqliteConnection) -> Result<(), AppError> {
     sqlx::raw_sql(SCHEMA_SQL).execute(&mut *connection).await?;

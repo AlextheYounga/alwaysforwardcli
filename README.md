@@ -9,6 +9,7 @@ A terminal-first goal alignment system that keeps you focused on what matters.
 - **3-tier alignment**: Goals → Milestones → Actions
 - **Enforced constraints**: Max 3 active goals, required success criteria, date validation
 - **Priority levels**: LOW, MEDIUM, HIGH for all work items
+- **AI memory store**: Key/value memory with tags and recall search
 - **Git-backed sync**: Automatic version control of your data
 - **Offline-first**: All data stored locally in SQLite
 
@@ -132,6 +133,22 @@ alwaysforward settings set --key <KEY> --value <VALUE> --type <string|bool|int>
 alwaysforward settings list
 alwaysforward settings delete --key <KEY>
 ```
+
+### Memory
+
+```bash
+alwaysforward memory store --key <KEY> --content "..." [--tag <tag>]...
+alwaysforward memory recall --query "..." [--tag <tag>] [--limit 10]
+alwaysforward memory get --key <KEY>
+alwaysforward memory list [--tag <tag>]
+alwaysforward memory delete --key <KEY>
+```
+
+Memory conventions:
+- Keys are free-form (recommended shape: `namespace.category.name`)
+- Keep keys readable and stable for AI reuse
+- Tags must be lowercase alphanumeric (`a-z0-9`) and 1-30 chars
+- Recall search is case-insensitive on key/content, with optional tag filter
 
 ## Enforced Rules
 

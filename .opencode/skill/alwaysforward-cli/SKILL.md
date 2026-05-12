@@ -1,6 +1,6 @@
 ---
 name: alwaysforward-cli
-description: Operate the Always Forward goal-setting CLI for planning workflows, rule-compliant item creation, updates, completion, deletion, settings management, and sync troubleshooting. Use when a user asks to manage goals, milestones, actions, burns, ideas, or settings through command-line actions, validate constraints, interpret CLI failures, or repair local data/sync state.
+description: Operate the Always Forward goal-setting CLI for planning workflows, rule-compliant item creation, updates, completion, deletion, memory/settings management, and sync troubleshooting. Use when a user asks to manage goals, milestones, actions, burns, ideas, memory, or settings through command-line actions, validate constraints, interpret CLI failures, or repair local data/sync state.
 ---
 
 # Always Forward CLI Skill
@@ -51,8 +51,10 @@ alwaysforward init
 | Unknown IDs | Run `list` and map IDs from tab-separated output |
 | Missing layout | Run `alwaysforward init` |
 | Isolated testing | Set `ALWAYSFORWARD_HOME=<path>` |
+| Memory tag rejected | Tag must be lowercase alphanumeric, length `1..=30` |
 
 ## Safety
 
 - Prefer explicit user intent before destructive actions (`delete`).
 - Favor status transitions (`complete`, `archive`, `update --status`) when user intent is to preserve history.
+- For memory keys, prefer stable and readable names (for example `user.preferences.editor`) so AI can reliably reuse them.

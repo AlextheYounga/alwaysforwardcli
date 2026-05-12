@@ -2,7 +2,7 @@ use std::env::{current_dir, temp_dir};
 use std::fs;
 use std::io::Error as IoError;
 use std::path::PathBuf;
-use std::process::{id, Command, Output};
+use std::process::{Command, Output, id};
 
 fn bin_path() -> PathBuf {
     let mut path = match current_dir() {

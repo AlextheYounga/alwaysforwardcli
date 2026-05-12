@@ -54,6 +54,17 @@ Apply these rules when constructing commands and when explaining failures.
 - `notes` - running log
 - `target_value` / `target_units` - for measurable targets (e.g., "run 5 miles")
 
+## Memory Rules
+
+- Memory key is free-form; prefer stable keys like `namespace.category.name`.
+- Memory tags are optional and repeatable (`--tag` can be passed multiple times).
+- Tag validation is strict:
+  - lowercase only
+  - alphanumeric only (`a-z0-9`)
+  - length `1..=30`
+- Recall search is case-insensitive on `key` and `content`.
+- Recall/list can be filtered by a single tag via `--tag`.
+
 ## CLI Argument Shape
 
 - `add` flows require named flags for fields (for example, `--title`), not positional values.

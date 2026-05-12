@@ -1,6 +1,6 @@
 use crate::cli::{
     ActionCommand, ActionSubcommand, Command, IdeaAction, IdeaCommand, ItemAction, ItemActionWithGoal, ItemCommand,
-    ItemCommandWithGoal, SettingsAction, SettingsCommand,
+    ItemCommandWithGoal, MemoryAction, MemoryCommand, SettingsAction, SettingsCommand,
 };
 use crate::error::AppError;
 use crate::models::actions::{
@@ -16,6 +16,7 @@ use crate::models::goals::{
 use crate::models::ideas::{
     IdeaUpdateInput, add_idea, archive_idea, delete_idea, get_idea, list as list_ideas, update_idea,
 };
+use crate::models::memory::{delete as delete_memory, get as get_memory, list as list_memories, recall, store};
 use crate::models::milestones::{
     MilestoneAddInput, MilestoneUpdateInput, add_milestone, complete_milestone, delete_milestone, get_milestone,
     list as list_milestones, update_milestone,
@@ -35,6 +36,7 @@ pub async fn handle_command(connection: &mut SqliteConnection, command: Command)
         Command::Burns(burn_command) => handle_burns(connection, burn_command).await,
         Command::Ideas(idea_command) => handle_ideas(connection, idea_command).await,
         Command::Settings(settings_command) => handle_settings(connection, settings_command).await,
+        Command::Memory(memory_command) => handle_memory(connection, memory_command).await,
         Command::Init | Command::SyncWorker => Ok(false),
     }
 }
@@ -373,6 +375,40 @@ async fn handle_settings(connection: &mut SqliteConnection, command: SettingsCom
         SettingsAction::List => {
             print_table_or_empty(list_settings(connection).await?, "No settings found.");
             Ok(false)
+        }
+    }
+}
+
+async fn handle_memory(connection: &mut SqliteConnection, command: MemoryCommand) -> Result<bool, AppError> {
+    match command.action {
+        MemoryAction::Store(args) => {
+            store(connection, &args.key, &args.content, &args.tags).await?;
+            Ok(true)
+        }
+        MemoryAction::Recall(args) => {
+            let memories = recall(connection, &args.query, args.tag.as_deref(), args.limit).await?;
+            print_table_or_empty(memories, "No memories found.");
+            Ok(false)
+        }
+        MemoryAction::Get(args) => {
+            let memory = get_memory(connection, &args.key).await?;
+            println!("{}", "Memory Details".bold().underline());
+            print_detail("ID", memory.id);
+            print_detail("Key", memory.key);
+            print_detail("Content", memory.content);
+            print_detail("Tags", memory.tags.join(","));
+            print_detail("Created At", memory.created_at);
+            print_detail("Updated At", memory.updated_at);
+            Ok(false)
+        }
+        MemoryAction::List(args) => {
+            let memories = list_memories(connection, args.tag.as_deref()).await?;
+            print_table_or_empty(memories, "No memories found.");
+            Ok(false)
+        }
+        MemoryAction::Delete(args) => {
+            delete_memory(connection, &args.key).await?;
+            Ok(true)
         }
     }
 }

@@ -35,6 +35,12 @@ fn sync_worker_exports_db_json() {
     let add_output = run(&home, &["goals", "add", "--title", "goal", "--success-criteria", "done"]);
     assert!(add_output.status.success());
 
+    let memory_output = run(
+        &home,
+        &["memory", "store", "--key", "user.preferences.editor", "--content", "Prefers VS Code", "--tag", "preference"],
+    );
+    assert!(memory_output.status.success());
+
     let worker_output = run(&home, &["sync-worker"]);
     let _ = worker_output.status.success();
 
@@ -48,6 +54,16 @@ fn sync_worker_exports_db_json() {
         assert!(value_result.is_ok());
         if let Ok(value) = value_result {
             assert!(value.get("goals").is_some());
+            assert!(value.get("memories").is_some());
+            assert!(value.get("memory_tags").is_some());
+
+            let memories = value.get("memories").and_then(Value::as_array).cloned().unwrap_or_default();
+            assert!(
+                memories.iter().any(|row| row.get("key").and_then(Value::as_str) == Some("user.preferences.editor"))
+            );
+
+            let memory_tags = value.get("memory_tags").and_then(Value::as_array).cloned().unwrap_or_default();
+            assert!(memory_tags.iter().any(|row| row.get("tag").and_then(Value::as_str) == Some("preference")));
         }
     }
 

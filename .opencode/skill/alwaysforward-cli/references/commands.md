@@ -36,6 +36,7 @@ alwaysforward goals add \
 | `actions` | `add`, `update`, `complete`, `delete`, `list` |
 | `burns` | `add`, `update`, `complete`, `delete`, `list` |
 | `ideas` | `add`, `update`, `archive`, `delete`, `list` |
+| `memory` | `store`, `recall`, `get`, `list`, `delete` |
 | `settings` | `set`, `delete`, `list` |
 | `sync-worker` | (runs background sync) |
 
@@ -68,6 +69,24 @@ alwaysforward burns add --title "Inbox zero" --priority MEDIUM
 
 # Idea (uncommitted thought)
 alwaysforward ideas add --title "Explore WebAssembly backend"
+
+# Memory (AI-readable context)
+alwaysforward memory store \
+  --key "user.preferences.editor" \
+  --content "Prefers VS Code for Rust" \
+  --tag preference \
+  --tag dev
+```
+
+## Memory Commands
+
+```bash
+alwaysforward memory recall --query "editor" --limit 10
+alwaysforward memory recall --query "rust" --tag dev
+alwaysforward memory get --key "user.preferences.editor"
+alwaysforward memory list
+alwaysforward memory list --tag preference
+alwaysforward memory delete --key "user.preferences.editor"
 ```
 
 ## Update Commands
@@ -98,6 +117,7 @@ alwaysforward milestones list
 alwaysforward actions list
 alwaysforward burns list
 alwaysforward ideas list
+alwaysforward memory list
 ```
 
 ## Delete Commands
@@ -108,4 +128,5 @@ alwaysforward milestones delete --id <ID>
 alwaysforward actions delete --id <ID>
 alwaysforward burns delete --id <ID>
 alwaysforward ideas delete --id <ID>
+alwaysforward memory delete --key <KEY>
 ```

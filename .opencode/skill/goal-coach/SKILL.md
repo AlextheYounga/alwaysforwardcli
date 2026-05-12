@@ -72,11 +72,18 @@ Only after:
 
 Then invoke the `alwaysforward-cli` skill to persist.
 
+If the user shares durable preferences or reusable context during coaching, suggest storing it in memory after goal entry. Examples:
+
+- `user.preferences.editor`
+- `user.preferences.work_hours`
+- `project.<name>.constraints`
+
 When handing off, ensure CLI-safe command shape:
 
 - Use named flags (`--title`, `--success-criteria`, etc.), never positional title text.
 - Use uppercase priorities (`LOW`, `MEDIUM`, `HIGH`).
 - If title text includes `$`, prefer single-quoted title text to avoid shell expansion.
+- For memory tags, use lowercase alphanumeric values only (`a-z0-9`, length `1..=30`).
 
 ## Special Cases
 
