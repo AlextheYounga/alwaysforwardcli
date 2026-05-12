@@ -6,7 +6,8 @@ In development: `cargo run -- <args>`.
 ## Parsing Gotchas (Important)
 
 - `add` commands do not accept positional titles. Always pass `--title "..."`.
-- For goals, `--success-criteria` is required. `--description` is optional context and does not replace success criteria.
+- For all `add` commands (`goals`, `milestones`, `actions`, `burns`, `ideas`), `--success-criteria` is required.
+- `--description` is optional context and does not replace success criteria.
 - Priorities are uppercase only: `LOW`, `MEDIUM`, `HIGH`.
 - If your title contains `$`, quote safely with single quotes (`'...'`) or escape (`\$`) to avoid shell expansion.
 
@@ -65,10 +66,10 @@ alwaysforward actions add \
   --priority LOW
 
 # Burn (standalone urgent task)
-alwaysforward burns add --title "Inbox zero" --priority MEDIUM
+alwaysforward burns add --title "Inbox zero" --success-criteria "All inboxes at zero" --priority MEDIUM
 
 # Idea (uncommitted thought)
-alwaysforward ideas add --title "Explore WebAssembly backend"
+alwaysforward ideas add --title "Explore WebAssembly backend" --success-criteria "Document feasibility and risks"
 
 # Memory (AI-readable context)
 alwaysforward memory store \

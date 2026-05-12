@@ -9,9 +9,8 @@ Apply these rules when constructing commands and when explaining failures.
 
 ## Success Criteria
 
-- **Required** for goals, milestones, and actions.
+- **Required** for all add flows: goals, milestones, actions, burns, and ideas.
 - Must describe a clear, measurable pass/fail condition.
-- Burns and ideas do not require success criteria.
 
 ## Due Date Ranges
 
@@ -68,4 +67,4 @@ Apply these rules when constructing commands and when explaining failures.
 ## CLI Argument Shape
 
 - `add` flows require named flags for fields (for example, `--title`), not positional values.
-- For goals, `--success-criteria` is mandatory and `--description` is optional.
+- For all add flows, `--success-criteria` is mandatory and `--description` is optional.

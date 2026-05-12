@@ -89,11 +89,13 @@ When handing off, ensure CLI-safe command shape:
 
 ### Ideas vs Goals
 
-If the user is brainstorming or unsure, suggest capturing as an **idea** first. Ideas have no due dates or constraints—they're for parking thoughts until ready.
+If the user is brainstorming or unsure, suggest capturing as an **idea** first. Ideas are for parking thoughts until ready; they do not have due dates, but creation still requires a measurable success criterion.
 
 ### Burns
 
 If something is urgent but doesn't fit a larger goal, suggest a **burn**. Burns are for "put out the fire now" tasks.
+
+When suggesting `ideas add` or `burns add`, include both `--title` and `--success-criteria` so handoff to CLI is valid.
 
 ## Summary
 
