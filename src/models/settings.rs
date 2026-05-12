@@ -1,15 +1,21 @@
 use crate::error::AppError;
 use crate::models::common::{new_id, timestamp};
 use sqlx::SqliteConnection;
+use tabled::Tabled;
 
-#[derive(Debug, sqlx::FromRow)]
+#[derive(Debug, sqlx::FromRow, Tabled)]
+#[expect(dead_code, reason = "Some fields are only shown in detail views")]
 pub struct Setting {
+    #[tabled(skip)]
     pub id: String,
     pub key: String,
     pub value: String,
     pub r#type: String,
+    #[tabled(skip)]
     pub properties: Option<String>,
+    #[tabled(skip)]
     pub created_at: String,
+    #[tabled(skip)]
     pub updated_at: String,
 }
 

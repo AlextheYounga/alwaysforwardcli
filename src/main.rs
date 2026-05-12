@@ -6,19 +6,21 @@ mod schema;
 mod sync;
 
 use clap::{Args, Parser, Subcommand};
+use colored::Colorize;
 use config::AppPaths;
 use db::open_connection;
 use error::AppError;
 use models::actions::{
-    ActionAddInput, ActionUpdateInput, add_action, complete_action, delete_action, list as list_actions, update_action,
+    ActionAddInput, ActionUpdateInput, add_action, complete_action, delete_action, get_action, list as list_actions,
+    update_action,
 };
-use models::burns::{BurnUpdateInput, add_burn, complete_burn, delete_burn, list as list_burns, update_burn};
+use models::burns::{BurnUpdateInput, add_burn, complete_burn, delete_burn, get_burn, list as list_burns, update_burn};
 use models::goals::{
-    GoalAddInput, GoalUpdateInput, add_goal, complete_goal, delete_goal, list as list_goals, update_goal,
+    GoalAddInput, GoalUpdateInput, add_goal, complete_goal, delete_goal, get_goal, list as list_goals, update_goal,
 };
-use models::ideas::{IdeaUpdateInput, add_idea, archive_idea, delete_idea, list as list_ideas, update_idea};
+use models::ideas::{IdeaUpdateInput, add_idea, archive_idea, delete_idea, get_idea, list as list_ideas, update_idea};
 use models::milestones::{
-    MilestoneAddInput, MilestoneUpdateInput, add_milestone, complete_milestone, delete_milestone,
+    MilestoneAddInput, MilestoneUpdateInput, add_milestone, complete_milestone, delete_milestone, get_milestone,
     list as list_milestones, update_milestone,
 };
 use models::settings::{delete_setting, list as list_settings, set_setting};
@@ -26,6 +28,8 @@ use schema::ensure_schema;
 use sqlx::SqliteConnection;
 use std::process::exit;
 use sync::{has_conflict, run_sync_worker, spawn_sync_worker};
+use tabled::Table;
+use tabled::settings::Style;
 
 #[derive(Parser)]
 #[command(name = "alwaysforward")]
@@ -53,6 +57,7 @@ enum ItemAction {
     Complete(CompleteArgs),
     Delete(CompleteArgs),
     List,
+    Show(CompleteArgs),
 }
 
 #[derive(Args)]
@@ -74,6 +79,7 @@ enum ItemActionWithGoal {
     Complete(CompleteArgs),
     Delete(CompleteArgs),
     List,
+    Show(CompleteArgs),
 }
 
 #[derive(Args)]
@@ -89,6 +95,7 @@ enum ActionSubcommand {
     Complete(CompleteArgs),
     Delete(CompleteArgs),
     List,
+    Show(CompleteArgs),
 }
 
 #[derive(Args)]
@@ -111,6 +118,7 @@ enum IdeaAction {
     Archive(ArchiveArgs),
     Delete(CompleteArgs),
     List,
+    Show(CompleteArgs),
 }
 
 #[derive(Subcommand)]
@@ -317,26 +325,36 @@ async fn handle_goals(connection: &mut SqliteConnection, command: ItemCommand) -
             Ok(true)
         }
         ItemAction::List => {
-            for goal in list_goals(connection).await? {
-                let _ = (
-                    &goal.description,
-                    &goal.success_criteria,
-                    &goal.due_date,
-                    &goal.completed_date,
-                    &goal.target_value,
-                    &goal.target_units,
-                    &goal.priority,
-                    &goal.notes,
-                    &goal.created_at,
-                    &goal.updated_at,
-                );
-                println!("{}\t{}\t{}", goal.id, goal.status, goal.title);
+            let goals = list_goals(connection).await?;
+            if goals.is_empty() {
+                println!("{}", "No goals found.".yellow());
+            } else {
+                println!("{}", Table::new(goals).with(Style::blank()));
             }
+            Ok(false)
+        }
+        ItemAction::Show(args) => {
+            let goal = get_goal(connection, &args.id).await?;
+            println!("{}", "Goal Details".bold().underline());
+            println!("{:<20} : {}", "ID", goal.id);
+            println!("{:<20} : {}", "Title", goal.title.green());
+            println!("{:<20} : {}", "Status", goal.status.blue());
+            println!("{:<20} : {}", "Priority", goal.priority);
+            println!("{:<20} : {}", "Due Date", goal.due_date.yellow());
+            println!("{:<20} : {}", "Description", goal.description);
+            println!("{:<20} : {}", "Success Criteria", goal.success_criteria);
+            println!("{:<20} : {:?}", "Target Value", goal.target_value);
+            println!("{:<20} : {:?}", "Target Units", goal.target_units);
+            println!("{:<20} : {:?}", "Completed Date", goal.completed_date);
+            println!("{:<20} : {}", "Notes", goal.notes);
+            println!("{:<20} : {}", "Created At", goal.created_at);
+            println!("{:<20} : {}", "Updated At", goal.updated_at);
             Ok(false)
         }
     }
 }
 
+#[expect(clippy::too_many_lines, reason = "single dispatch function keeps command behavior explicit")]
 async fn handle_milestones(connection: &mut SqliteConnection, command: ItemCommandWithGoal) -> Result<bool, AppError> {
     match command.action {
         ItemActionWithGoal::Add(args) => {
@@ -381,14 +399,37 @@ async fn handle_milestones(connection: &mut SqliteConnection, command: ItemComma
             Ok(true)
         }
         ItemActionWithGoal::List => {
-            for milestone in list_milestones(connection).await? {
-                print_milestone_row(&milestone);
+            let milestones = list_milestones(connection).await?;
+            if milestones.is_empty() {
+                println!("{}", "No milestones found.".yellow());
+            } else {
+                println!("{}", Table::new(milestones).with(Style::blank()));
             }
+            Ok(false)
+        }
+        ItemActionWithGoal::Show(args) => {
+            let milestone = get_milestone(connection, &args.id).await?;
+            println!("{}", "Milestone Details".bold().underline());
+            println!("{:<20} : {}", "ID", milestone.id);
+            println!("{:<20} : {}", "Goal ID", milestone.goal_id);
+            println!("{:<20} : {}", "Title", milestone.title.green());
+            println!("{:<20} : {}", "Status", milestone.status.blue());
+            println!("{:<20} : {}", "Priority", milestone.priority);
+            println!("{:<20} : {}", "Due Date", milestone.due_date.yellow());
+            println!("{:<20} : {}", "Description", milestone.description);
+            println!("{:<20} : {}", "Success Criteria", milestone.success_criteria);
+            println!("{:<20} : {:?}", "Target Value", milestone.target_value);
+            println!("{:<20} : {:?}", "Target Units", milestone.target_units);
+            println!("{:<20} : {:?}", "Completed Date", milestone.completed_date);
+            println!("{:<20} : {}", "Notes", milestone.notes);
+            println!("{:<20} : {}", "Created At", milestone.created_at);
+            println!("{:<20} : {}", "Updated At", milestone.updated_at);
             Ok(false)
         }
     }
 }
 
+#[expect(clippy::too_many_lines, reason = "single dispatch function keeps command behavior explicit")]
 async fn handle_actions(connection: &mut SqliteConnection, command: ActionCommand) -> Result<bool, AppError> {
     match command.action {
         ActionSubcommand::Add(args) => {
@@ -434,14 +475,38 @@ async fn handle_actions(connection: &mut SqliteConnection, command: ActionComman
             Ok(true)
         }
         ActionSubcommand::List => {
-            for action in list_actions(connection).await? {
-                print_action_row(&action);
+            let actions = list_actions(connection).await?;
+            if actions.is_empty() {
+                println!("{}", "No actions found.".yellow());
+            } else {
+                println!("{}", Table::new(actions).with(Style::blank()));
             }
+            Ok(false)
+        }
+        ActionSubcommand::Show(args) => {
+            let action = get_action(connection, &args.id).await?;
+            println!("{}", "Action Details".bold().underline());
+            println!("{:<20} : {}", "ID", action.id);
+            println!("{:<20} : {}", "Goal ID", action.goal_id);
+            println!("{:<20} : {:?}", "Milestone ID", action.milestone_id);
+            println!("{:<20} : {}", "Title", action.title.green());
+            println!("{:<20} : {}", "Status", action.status.blue());
+            println!("{:<20} : {}", "Priority", action.priority);
+            println!("{:<20} : {}", "Due Date", action.due_date.yellow());
+            println!("{:<20} : {}", "Description", action.description);
+            println!("{:<20} : {}", "Success Criteria", action.success_criteria);
+            println!("{:<20} : {:?}", "Target Value", action.target_value);
+            println!("{:<20} : {:?}", "Target Units", action.target_units);
+            println!("{:<20} : {:?}", "Completed Date", action.completed_date);
+            println!("{:<20} : {}", "Notes", action.notes);
+            println!("{:<20} : {}", "Created At", action.created_at);
+            println!("{:<20} : {}", "Updated At", action.updated_at);
             Ok(false)
         }
     }
 }
 
+#[expect(clippy::too_many_lines, reason = "single dispatch function keeps command behavior explicit")]
 async fn handle_burns(connection: &mut SqliteConnection, command: ItemCommand) -> Result<bool, AppError> {
     match command.action {
         ItemAction::Add(args) => {
@@ -476,21 +541,30 @@ async fn handle_burns(connection: &mut SqliteConnection, command: ItemCommand) -
             Ok(true)
         }
         ItemAction::List => {
-            for burn in list_burns(connection).await? {
-                let _ = (
-                    &burn.description,
-                    &burn.success_criteria,
-                    &burn.due_date,
-                    &burn.completed_date,
-                    &burn.target_value,
-                    &burn.target_units,
-                    &burn.priority,
-                    &burn.notes,
-                    &burn.created_at,
-                    &burn.updated_at,
-                );
-                println!("{}\t{}\t{}", burn.id, burn.status, burn.title);
+            let burns = list_burns(connection).await?;
+            if burns.is_empty() {
+                println!("{}", "No burn items found.".yellow());
+            } else {
+                println!("{}", Table::new(burns).with(Style::blank()));
             }
+            Ok(false)
+        }
+        ItemAction::Show(args) => {
+            let burn = get_burn(connection, &args.id).await?;
+            println!("{}", "Burn Item Details".bold().underline());
+            println!("{:<20} : {}", "ID", burn.id);
+            println!("{:<20} : {}", "Title", burn.title.green());
+            println!("{:<20} : {}", "Status", burn.status.blue());
+            println!("{:<20} : {}", "Priority", burn.priority);
+            println!("{:<20} : {}", "Due Date", burn.due_date.yellow());
+            println!("{:<20} : {}", "Description", burn.description);
+            println!("{:<20} : {:?}", "Success Criteria", burn.success_criteria);
+            println!("{:<20} : {:?}", "Target Value", burn.target_value);
+            println!("{:<20} : {:?}", "Target Units", burn.target_units);
+            println!("{:<20} : {:?}", "Completed Date", burn.completed_date);
+            println!("{:<20} : {}", "Notes", burn.notes);
+            println!("{:<20} : {}", "Created At", burn.created_at);
+            println!("{:<20} : {}", "Updated At", burn.updated_at);
             Ok(false)
         }
     }
@@ -528,18 +602,27 @@ async fn handle_ideas(connection: &mut SqliteConnection, command: IdeaCommand) -
             Ok(true)
         }
         IdeaAction::List => {
-            for idea in list_ideas(connection).await? {
-                let _ = (
-                    &idea.description,
-                    &idea.success_criteria,
-                    &idea.target_value,
-                    &idea.target_units,
-                    &idea.notes,
-                    &idea.created_at,
-                    &idea.updated_at,
-                );
-                println!("{}\t{}\t{}", idea.id, idea.status, idea.title);
+            let ideas = list_ideas(connection).await?;
+            if ideas.is_empty() {
+                println!("{}", "No ideas found.".yellow());
+            } else {
+                println!("{}", Table::new(ideas).with(Style::blank()));
             }
+            Ok(false)
+        }
+        IdeaAction::Show(args) => {
+            let idea = get_idea(connection, &args.id).await?;
+            println!("{}", "Idea Details".bold().underline());
+            println!("{:<20} : {}", "ID", idea.id);
+            println!("{:<20} : {}", "Title", idea.title.green());
+            println!("{:<20} : {}", "Status", idea.status.blue());
+            println!("{:<20} : {}", "Description", idea.description);
+            println!("{:<20} : {:?}", "Success Criteria", idea.success_criteria);
+            println!("{:<20} : {:?}", "Target Value", idea.target_value);
+            println!("{:<20} : {:?}", "Target Units", idea.target_units);
+            println!("{:<20} : {}", "Notes", idea.notes);
+            println!("{:<20} : {}", "Created At", idea.created_at);
+            println!("{:<20} : {}", "Updated At", idea.updated_at);
             Ok(false)
         }
     }
@@ -556,46 +639,13 @@ async fn handle_settings(connection: &mut SqliteConnection, command: SettingsCom
             Ok(true)
         }
         SettingsAction::List => {
-            for setting in list_settings(connection).await? {
-                let _ = (&setting.id, &setting.properties, &setting.created_at, &setting.updated_at);
-                println!("{}\t{}\t{}", setting.key, setting.r#type, setting.value);
+            let settings = list_settings(connection).await?;
+            if settings.is_empty() {
+                println!("{}", "No settings found.".yellow());
+            } else {
+                println!("{}", Table::new(settings).with(Style::blank()));
             }
             Ok(false)
         }
     }
-}
-
-fn print_milestone_row(milestone: &models::milestones::Milestone) {
-    let _ = (
-        &milestone.goal_id,
-        &milestone.description,
-        &milestone.success_criteria,
-        &milestone.due_date,
-        &milestone.completed_date,
-        &milestone.target_value,
-        &milestone.target_units,
-        &milestone.priority,
-        &milestone.notes,
-        &milestone.created_at,
-        &milestone.updated_at,
-    );
-    println!("{}\t{}\t{}", milestone.id, milestone.status, milestone.title);
-}
-
-fn print_action_row(action: &models::actions::Action) {
-    let _ = (
-        &action.goal_id,
-        &action.milestone_id,
-        &action.description,
-        &action.success_criteria,
-        &action.due_date,
-        &action.completed_date,
-        &action.target_value,
-        &action.target_units,
-        &action.priority,
-        &action.notes,
-        &action.created_at,
-        &action.updated_at,
-    );
-    println!("{}\t{}\t{}", action.id, action.status, action.title);
 }

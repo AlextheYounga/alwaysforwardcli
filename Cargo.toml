@@ -5,6 +5,8 @@ edition = "2024"
 
 [dependencies]
 clap = { version = "4.5.51", features = ["derive"] }
+tabled = "0.17.0"
+colored = "3.0.0"
 sqlx = { version = "0.8.6", default-features = false, features = ["sqlite", "runtime-tokio-rustls", "macros"] }
 chrono = { version = "0.4.42", features = ["serde"] }
 ulid = "1.2.1"

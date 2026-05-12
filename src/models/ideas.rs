@@ -1,18 +1,26 @@
 use crate::error::AppError;
 use crate::models::common::{new_id, timestamp};
 use sqlx::SqliteConnection;
+use tabled::Tabled;
 
-#[derive(Debug, sqlx::FromRow)]
+#[derive(Debug, sqlx::FromRow, Tabled)]
 pub struct Idea {
     pub id: String,
     pub title: String,
+    #[tabled(skip)]
     pub description: String,
+    #[tabled(skip)]
     pub success_criteria: Option<String>,
+    #[tabled(skip)]
     pub target_value: Option<f64>,
+    #[tabled(skip)]
     pub target_units: Option<String>,
     pub status: String,
+    #[tabled(skip)]
     pub notes: String,
+    #[tabled(skip)]
     pub created_at: String,
+    #[tabled(skip)]
     pub updated_at: String,
 }
 
@@ -45,6 +53,14 @@ pub async fn list(connection: &mut SqliteConnection) -> Result<Vec<Idea>, AppErr
     let rows =
         sqlx::query_as::<_, Idea>("SELECT * FROM ideas ORDER BY created_at DESC").fetch_all(&mut *connection).await?;
     Ok(rows)
+}
+
+pub async fn get_idea(connection: &mut SqliteConnection, id: &str) -> Result<Idea, AppError> {
+    let idea = sqlx::query_as::<_, Idea>("SELECT * FROM ideas WHERE id = ?1")
+        .bind(id)
+        .fetch_optional(&mut *connection)
+        .await?;
+    idea.ok_or_else(|| AppError::InvalidInput(format!("Idea with ID {id} not found")))
 }
 
 pub async fn update_idea(connection: &mut SqliteConnection, input: IdeaUpdateInput<'_>) -> Result<(), AppError> {

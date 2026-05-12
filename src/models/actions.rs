@@ -2,23 +2,34 @@ use crate::error::AppError;
 use crate::models::common::{date_or_default, new_id, normalize_priority, timestamp, validate_due_range};
 use crate::models::milestones::{ensure_goal_exists, ensure_milestone_exists};
 use sqlx::SqliteConnection;
+use tabled::Tabled;
 
-#[derive(Debug, sqlx::FromRow)]
+#[derive(Debug, sqlx::FromRow, Tabled)]
 pub struct Action {
     pub id: String,
+    #[tabled(skip)]
     pub goal_id: String,
+    #[tabled(skip)]
     pub milestone_id: Option<String>,
     pub title: String,
+    #[tabled(skip)]
     pub description: String,
+    #[tabled(skip)]
     pub success_criteria: String,
     pub due_date: String,
+    #[tabled(skip)]
     pub completed_date: Option<String>,
+    #[tabled(skip)]
     pub target_value: Option<f64>,
+    #[tabled(skip)]
     pub target_units: Option<String>,
     pub status: String,
     pub priority: String,
+    #[tabled(skip)]
     pub notes: String,
+    #[tabled(skip)]
     pub created_at: String,
+    #[tabled(skip)]
     pub updated_at: String,
 }
 
@@ -75,6 +86,14 @@ pub async fn list(connection: &mut SqliteConnection) -> Result<Vec<Action>, AppE
         .fetch_all(&mut *connection)
         .await?;
     Ok(rows)
+}
+
+pub async fn get_action(connection: &mut SqliteConnection, id: &str) -> Result<Action, AppError> {
+    let action = sqlx::query_as::<_, Action>("SELECT * FROM actions WHERE id = ?1")
+        .bind(id)
+        .fetch_optional(&mut *connection)
+        .await?;
+    action.ok_or_else(|| AppError::InvalidInput(format!("Action with ID {id} not found")))
 }
 
 pub async fn update_action(connection: &mut SqliteConnection, input: ActionUpdateInput<'_>) -> Result<(), AppError> {
