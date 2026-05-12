@@ -2,7 +2,7 @@ use std::env::{current_dir, temp_dir};
 use std::fs;
 use std::io::Error as IoError;
 use std::path::PathBuf;
-use std::process::{Command, Output, id};
+use std::process::{id, Command, Output};
 
 fn bin_path() -> PathBuf {
     let mut path = match current_dir() {
@@ -101,8 +101,11 @@ fn activating_completed_goal_when_three_active_fails() {
     let mut goal_id = String::new();
     if let Some(output) = assert_success(run(&home, &["goals", "list"])) {
         let stdout = String::from_utf8_lossy(&output.stdout);
-        if let Some(first_line) = stdout.lines().find(|line| line.contains('\t'))
-            && let Some(id) = first_line.split('\t').next()
+        if let Some(id) = stdout
+            .lines()
+            .map(str::trim)
+            .find(|line| !line.is_empty() && !line.starts_with("id "))
+            .and_then(|line| line.split_whitespace().next())
         {
             goal_id = id.to_string();
         }

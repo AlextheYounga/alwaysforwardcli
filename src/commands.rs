@@ -1,0 +1,394 @@
+use crate::cli::{
+    ActionCommand, ActionSubcommand, Command, IdeaAction, IdeaCommand, ItemAction, ItemActionWithGoal, ItemCommand,
+    ItemCommandWithGoal, SettingsAction, SettingsCommand,
+};
+use crate::error::AppError;
+use crate::models::actions::{
+    ActionAddInput, ActionUpdateInput, add_action, complete_action, delete_action, get_action, list as list_actions,
+    update_action,
+};
+use crate::models::burns::{
+    BurnUpdateInput, add_burn, complete_burn, delete_burn, get_burn, list as list_burns, update_burn,
+};
+use crate::models::goals::{
+    GoalAddInput, GoalUpdateInput, add_goal, complete_goal, delete_goal, get_goal, list as list_goals, update_goal,
+};
+use crate::models::ideas::{
+    IdeaUpdateInput, add_idea, archive_idea, delete_idea, get_idea, list as list_ideas, update_idea,
+};
+use crate::models::milestones::{
+    MilestoneAddInput, MilestoneUpdateInput, add_milestone, complete_milestone, delete_milestone, get_milestone,
+    list as list_milestones, update_milestone,
+};
+use crate::models::settings::{delete_setting, list as list_settings, set_setting};
+use colored::Colorize;
+use sqlx::SqliteConnection;
+use std::fmt::Display;
+use tabled::Table;
+use tabled::settings::Style;
+
+pub async fn handle_command(connection: &mut SqliteConnection, command: Command) -> Result<bool, AppError> {
+    match command {
+        Command::Goals(goal_command) => handle_goals(connection, goal_command).await,
+        Command::Milestones(milestone_command) => handle_milestones(connection, milestone_command).await,
+        Command::Actions(action_command) => handle_actions(connection, action_command).await,
+        Command::Burns(burn_command) => handle_burns(connection, burn_command).await,
+        Command::Ideas(idea_command) => handle_ideas(connection, idea_command).await,
+        Command::Settings(settings_command) => handle_settings(connection, settings_command).await,
+        Command::Init | Command::SyncWorker => Ok(false),
+    }
+}
+
+#[expect(clippy::too_many_lines, reason = "single dispatch function keeps command behavior explicit")]
+async fn handle_goals(connection: &mut SqliteConnection, command: ItemCommand) -> Result<bool, AppError> {
+    match command.action {
+        ItemAction::Add(args) => {
+            let Some(success_criteria) = args.success_criteria.as_deref() else {
+                return Err(AppError::InvalidInput("goal requires --success-criteria".to_string()));
+            };
+            add_goal(
+                connection,
+                GoalAddInput { title: &args.title, success_criteria, due: args.due, priority: args.priority },
+            )
+            .await?;
+            Ok(true)
+        }
+        ItemAction::Update(args) => {
+            if args.due.is_some() {
+                return Err(AppError::InvalidInput("goal due date cannot be changed".to_string()));
+            }
+            update_goal(
+                connection,
+                GoalUpdateInput {
+                    id: &args.id,
+                    title: args.title,
+                    description: args.description,
+                    success_criteria: args.success_criteria,
+                    target_value: args.target_value,
+                    target_units: args.target_units,
+                    status: args.status,
+                    notes: args.notes,
+                    priority: args.priority,
+                },
+            )
+            .await?;
+            Ok(true)
+        }
+        ItemAction::Complete(args) => {
+            complete_goal(connection, &args.id).await?;
+            Ok(true)
+        }
+        ItemAction::Delete(args) => {
+            delete_goal(connection, &args.id).await?;
+            Ok(true)
+        }
+        ItemAction::List => {
+            print_table_or_empty(list_goals(connection).await?, "No goals found.");
+            Ok(false)
+        }
+        ItemAction::Show(args) => {
+            let goal = get_goal(connection, &args.id).await?;
+            println!("{}", "Goal Details".bold().underline());
+            print_detail("ID", goal.id);
+            print_detail("Title", goal.title.green());
+            print_detail("Status", goal.status.blue());
+            print_detail("Priority", goal.priority);
+            print_detail("Due Date", goal.due_date.yellow());
+            print_detail("Description", goal.description);
+            print_detail("Success Criteria", goal.success_criteria);
+            print_detail("Target Value", format!("{:?}", goal.target_value));
+            print_detail("Target Units", format!("{:?}", goal.target_units));
+            print_detail("Completed Date", format!("{:?}", goal.completed_date));
+            print_detail("Notes", goal.notes);
+            print_detail("Created At", goal.created_at);
+            print_detail("Updated At", goal.updated_at);
+            Ok(false)
+        }
+    }
+}
+
+#[expect(clippy::too_many_lines, reason = "single dispatch function keeps command behavior explicit")]
+async fn handle_milestones(connection: &mut SqliteConnection, command: ItemCommandWithGoal) -> Result<bool, AppError> {
+    match command.action {
+        ItemActionWithGoal::Add(args) => {
+            add_milestone(
+                connection,
+                MilestoneAddInput {
+                    goal_id: &args.goal_id,
+                    title: &args.title,
+                    success_criteria: &args.success_criteria,
+                    due: args.due,
+                    priority: args.priority,
+                },
+            )
+            .await?;
+            Ok(true)
+        }
+        ItemActionWithGoal::Update(args) => {
+            update_milestone(
+                connection,
+                MilestoneUpdateInput {
+                    id: &args.id,
+                    title: args.title,
+                    description: args.description,
+                    success_criteria: args.success_criteria,
+                    due: args.due,
+                    target_value: args.target_value,
+                    target_units: args.target_units,
+                    status: args.status,
+                    notes: args.notes,
+                    priority: args.priority,
+                },
+            )
+            .await?;
+            Ok(true)
+        }
+        ItemActionWithGoal::Complete(args) => {
+            complete_milestone(connection, &args.id).await?;
+            Ok(true)
+        }
+        ItemActionWithGoal::Delete(args) => {
+            delete_milestone(connection, &args.id).await?;
+            Ok(true)
+        }
+        ItemActionWithGoal::List => {
+            print_table_or_empty(list_milestones(connection).await?, "No milestones found.");
+            Ok(false)
+        }
+        ItemActionWithGoal::Show(args) => {
+            let milestone = get_milestone(connection, &args.id).await?;
+            println!("{}", "Milestone Details".bold().underline());
+            print_detail("ID", milestone.id);
+            print_detail("Goal ID", milestone.goal_id);
+            print_detail("Title", milestone.title.green());
+            print_detail("Status", milestone.status.blue());
+            print_detail("Priority", milestone.priority);
+            print_detail("Due Date", milestone.due_date.yellow());
+            print_detail("Description", milestone.description);
+            print_detail("Success Criteria", milestone.success_criteria);
+            print_detail("Target Value", format!("{:?}", milestone.target_value));
+            print_detail("Target Units", format!("{:?}", milestone.target_units));
+            print_detail("Completed Date", format!("{:?}", milestone.completed_date));
+            print_detail("Notes", milestone.notes);
+            print_detail("Created At", milestone.created_at);
+            print_detail("Updated At", milestone.updated_at);
+            Ok(false)
+        }
+    }
+}
+
+#[expect(clippy::too_many_lines, reason = "single dispatch function keeps command behavior explicit")]
+async fn handle_actions(connection: &mut SqliteConnection, command: ActionCommand) -> Result<bool, AppError> {
+    match command.action {
+        ActionSubcommand::Add(args) => {
+            add_action(
+                connection,
+                ActionAddInput {
+                    goal_id: &args.goal_id,
+                    milestone_id: args.milestone_id.as_deref(),
+                    title: &args.title,
+                    success_criteria: &args.success_criteria,
+                    due: args.due,
+                    priority: args.priority,
+                },
+            )
+            .await?;
+            Ok(true)
+        }
+        ActionSubcommand::Update(args) => {
+            update_action(
+                connection,
+                ActionUpdateInput {
+                    id: &args.id,
+                    title: args.title,
+                    description: args.description,
+                    success_criteria: args.success_criteria,
+                    due: args.due,
+                    target_value: args.target_value,
+                    target_units: args.target_units,
+                    status: args.status,
+                    notes: args.notes,
+                    priority: args.priority,
+                },
+            )
+            .await?;
+            Ok(true)
+        }
+        ActionSubcommand::Complete(args) => {
+            complete_action(connection, &args.id).await?;
+            Ok(true)
+        }
+        ActionSubcommand::Delete(args) => {
+            delete_action(connection, &args.id).await?;
+            Ok(true)
+        }
+        ActionSubcommand::List => {
+            print_table_or_empty(list_actions(connection).await?, "No actions found.");
+            Ok(false)
+        }
+        ActionSubcommand::Show(args) => {
+            let action = get_action(connection, &args.id).await?;
+            println!("{}", "Action Details".bold().underline());
+            print_detail("ID", action.id);
+            print_detail("Goal ID", action.goal_id);
+            print_detail("Milestone ID", format!("{:?}", action.milestone_id));
+            print_detail("Title", action.title.green());
+            print_detail("Status", action.status.blue());
+            print_detail("Priority", action.priority);
+            print_detail("Due Date", action.due_date.yellow());
+            print_detail("Description", action.description);
+            print_detail("Success Criteria", action.success_criteria);
+            print_detail("Target Value", format!("{:?}", action.target_value));
+            print_detail("Target Units", format!("{:?}", action.target_units));
+            print_detail("Completed Date", format!("{:?}", action.completed_date));
+            print_detail("Notes", action.notes);
+            print_detail("Created At", action.created_at);
+            print_detail("Updated At", action.updated_at);
+            Ok(false)
+        }
+    }
+}
+
+async fn handle_burns(connection: &mut SqliteConnection, command: ItemCommand) -> Result<bool, AppError> {
+    match command.action {
+        ItemAction::Add(args) => {
+            add_burn(connection, &args.title, args.due, args.priority).await?;
+            Ok(true)
+        }
+        ItemAction::Update(args) => {
+            update_burn(
+                connection,
+                BurnUpdateInput {
+                    id: &args.id,
+                    title: args.title,
+                    description: args.description,
+                    success_criteria: args.success_criteria,
+                    due: args.due,
+                    target_value: args.target_value,
+                    target_units: args.target_units,
+                    status: args.status,
+                    notes: args.notes,
+                    priority: args.priority,
+                },
+            )
+            .await?;
+            Ok(true)
+        }
+        ItemAction::Complete(args) => {
+            complete_burn(connection, &args.id).await?;
+            Ok(true)
+        }
+        ItemAction::Delete(args) => {
+            delete_burn(connection, &args.id).await?;
+            Ok(true)
+        }
+        ItemAction::List => {
+            print_table_or_empty(list_burns(connection).await?, "No burn items found.");
+            Ok(false)
+        }
+        ItemAction::Show(args) => {
+            let burn = get_burn(connection, &args.id).await?;
+            println!("{}", "Burn Item Details".bold().underline());
+            print_detail("ID", burn.id);
+            print_detail("Title", burn.title.green());
+            print_detail("Status", burn.status.blue());
+            print_detail("Priority", burn.priority);
+            print_detail("Due Date", burn.due_date.yellow());
+            print_detail("Description", burn.description);
+            print_detail("Success Criteria", format!("{:?}", burn.success_criteria));
+            print_detail("Target Value", format!("{:?}", burn.target_value));
+            print_detail("Target Units", format!("{:?}", burn.target_units));
+            print_detail("Completed Date", format!("{:?}", burn.completed_date));
+            print_detail("Notes", burn.notes);
+            print_detail("Created At", burn.created_at);
+            print_detail("Updated At", burn.updated_at);
+            Ok(false)
+        }
+    }
+}
+
+async fn handle_ideas(connection: &mut SqliteConnection, command: IdeaCommand) -> Result<bool, AppError> {
+    match command.action {
+        IdeaAction::Add(args) => {
+            add_idea(connection, &args.title).await?;
+            Ok(true)
+        }
+        IdeaAction::Update(args) => {
+            update_idea(
+                connection,
+                IdeaUpdateInput {
+                    id: &args.id,
+                    title: args.title,
+                    description: args.description,
+                    success_criteria: args.success_criteria,
+                    target_value: args.target_value,
+                    target_units: args.target_units,
+                    status: args.status,
+                    notes: args.notes,
+                },
+            )
+            .await?;
+            Ok(true)
+        }
+        IdeaAction::Archive(args) => {
+            archive_idea(connection, &args.id).await?;
+            Ok(true)
+        }
+        IdeaAction::Delete(args) => {
+            delete_idea(connection, &args.id).await?;
+            Ok(true)
+        }
+        IdeaAction::List => {
+            print_table_or_empty(list_ideas(connection).await?, "No ideas found.");
+            Ok(false)
+        }
+        IdeaAction::Show(args) => {
+            let idea = get_idea(connection, &args.id).await?;
+            println!("{}", "Idea Details".bold().underline());
+            print_detail("ID", idea.id);
+            print_detail("Title", idea.title.green());
+            print_detail("Status", idea.status.blue());
+            print_detail("Description", idea.description);
+            print_detail("Success Criteria", format!("{:?}", idea.success_criteria));
+            print_detail("Target Value", format!("{:?}", idea.target_value));
+            print_detail("Target Units", format!("{:?}", idea.target_units));
+            print_detail("Notes", idea.notes);
+            print_detail("Created At", idea.created_at);
+            print_detail("Updated At", idea.updated_at);
+            Ok(false)
+        }
+    }
+}
+
+async fn handle_settings(connection: &mut SqliteConnection, command: SettingsCommand) -> Result<bool, AppError> {
+    match command.action {
+        SettingsAction::Set(args) => {
+            set_setting(connection, &args.key, &args.value, &args.value_type).await?;
+            Ok(true)
+        }
+        SettingsAction::Delete(args) => {
+            delete_setting(connection, &args.key).await?;
+            Ok(true)
+        }
+        SettingsAction::List => {
+            print_table_or_empty(list_settings(connection).await?, "No settings found.");
+            Ok(false)
+        }
+    }
+}
+
+fn print_table_or_empty<T>(rows: Vec<T>, empty_message: &str)
+where
+    T: tabled::Tabled,
+{
+    if rows.is_empty() {
+        println!("{}", empty_message.yellow());
+        return;
+    }
+
+    println!("{}", Table::new(rows).with(Style::blank()));
+}
+
+fn print_detail(label: &str, value: impl Display) {
+    println!("{label:<20} : {value}");
+}

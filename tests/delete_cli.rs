@@ -28,8 +28,12 @@ fn run(home: &PathBuf, args: &[&str]) -> Result<Output, IoError> {
 
 fn first_id_from_list(output: &Output) -> Option<String> {
     let stdout = String::from_utf8_lossy(&output.stdout);
-    let first_line = stdout.lines().next()?;
-    first_line.split('\t').next().map(str::to_string)
+    stdout
+        .lines()
+        .map(str::trim)
+        .find(|line| !line.is_empty() && !line.starts_with("id "))
+        .and_then(|line| line.split_whitespace().next())
+        .map(str::to_string)
 }
 
 fn assert_success(output_result: Result<Output, IoError>) -> Option<Output> {

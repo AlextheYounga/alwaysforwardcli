@@ -1,7 +1,7 @@
 use std::env::{current_dir, temp_dir};
 use std::fs;
 use std::path::PathBuf;
-use std::process::{Command, Output, id};
+use std::process::{id, Command, Output};
 
 fn bin_path() -> PathBuf {
     let mut path = match current_dir() {
@@ -29,8 +29,12 @@ fn run(home: &PathBuf, args: &[&str]) -> Output {
 
 fn first_id(output: &Output) -> Option<String> {
     let stdout = String::from_utf8_lossy(&output.stdout);
-    let first_line = stdout.lines().find(|line| line.contains('\t'))?;
-    first_line.split('\t').next().map(str::to_string)
+    stdout
+        .lines()
+        .map(str::trim)
+        .find(|line| !line.is_empty() && !line.starts_with("id "))
+        .and_then(|line| line.split_whitespace().next())
+        .map(str::to_string)
 }
 
 #[test]
