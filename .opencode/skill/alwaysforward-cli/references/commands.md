@@ -1,0 +1,87 @@
+# CLI Commands
+
+Run commands as `alwaysforward <group> <action> ...`.  
+In development: `cargo run -- <args>`.
+
+## Groups
+
+| Group | Actions |
+|-------|---------|
+| `goals` | `add`, `update`, `complete`, `delete`, `list` |
+| `milestones` | `add`, `update`, `complete`, `delete`, `list` |
+| `actions` | `add`, `update`, `complete`, `delete`, `list` |
+| `burns` | `add`, `update`, `complete`, `delete`, `list` |
+| `ideas` | `add`, `update`, `archive`, `delete`, `list` |
+| `settings` | `set`, `delete`, `list` |
+| `sync-worker` | (runs background sync) |
+
+## Add Commands
+
+```bash
+# Goal
+alwaysforward goals add \
+  --title "Ship v1" \
+  --success-criteria "All acceptance tests pass" \
+  --priority HIGH
+
+# Milestone (requires --goal-id)
+alwaysforward milestones add \
+  --goal-id <GOAL_ID> \
+  --title "Stabilize scope" \
+  --success-criteria "MVP checklist complete" \
+  --priority MEDIUM
+
+# Action (requires --goal-id, optional --milestone-id)
+alwaysforward actions add \
+  --goal-id <GOAL_ID> \
+  --milestone-id <MILESTONE_ID> \
+  --title "Write integration tests" \
+  --success-criteria "All tests green" \
+  --priority LOW
+
+# Burn (standalone urgent task)
+alwaysforward burns add --title "Inbox zero" --priority MEDIUM
+
+# Idea (uncommitted thought)
+alwaysforward ideas add --title "Explore WebAssembly backend"
+```
+
+## Update Commands
+
+```bash
+alwaysforward goals update --id <ID> --priority HIGH
+alwaysforward milestones update --id <ID> --priority LOW
+alwaysforward actions update --id <ID> --priority MEDIUM
+alwaysforward burns update --id <ID> --priority HIGH
+alwaysforward ideas update --id <ID> --description "..."
+```
+
+## Status Transitions
+
+```bash
+alwaysforward goals complete --id <ID>
+alwaysforward milestones complete --id <ID>
+alwaysforward actions complete --id <ID>
+alwaysforward burns complete --id <ID>
+alwaysforward ideas archive --id <ID>
+```
+
+## List Commands
+
+```bash
+alwaysforward goals list
+alwaysforward milestones list
+alwaysforward actions list
+alwaysforward burns list
+alwaysforward ideas list
+```
+
+## Delete Commands
+
+```bash
+alwaysforward goals delete --id <ID>
+alwaysforward milestones delete --id <ID>
+alwaysforward actions delete --id <ID>
+alwaysforward burns delete --id <ID>
+alwaysforward ideas delete --id <ID>
+```
