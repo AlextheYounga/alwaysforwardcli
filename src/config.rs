@@ -46,7 +46,7 @@ fn ensure_git_repo(root: &Path) -> Result<(), AppError> {
         .arg(root)
         .arg("init")
         .arg("-b")
-        .arg("main")
+        .arg("master")
         .status()
         .map_err(|e| AppError::InvalidInput(format!("git init failed: {e}")))?;
     if status.success() {

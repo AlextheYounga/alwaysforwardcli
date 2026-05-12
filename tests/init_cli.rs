@@ -30,5 +30,13 @@ fn init_creates_config_database_and_gitignore() {
     assert!(temp_dir.join("alwaysforward.db").exists());
     assert!(temp_dir.join(".gitignore").exists());
 
+    let branch_output_result = Command::new("git").arg("-C").arg(&temp_dir).args(["branch", "--show-current"]).output();
+    assert!(branch_output_result.is_ok());
+    if let Ok(branch_output) = branch_output_result {
+        assert!(branch_output.status.success(), "git branch failed: {branch_output:?}");
+        let current_branch = String::from_utf8_lossy(&branch_output.stdout).trim().to_string();
+        assert_eq!(current_branch, "master");
+    }
+
     let _ = fs::remove_dir_all(&temp_dir);
 }
