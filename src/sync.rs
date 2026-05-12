@@ -42,7 +42,7 @@ pub async fn run_sync_worker(paths: &AppPaths) -> Result<(), AppError> {
     }
 
     run_git(&paths.root, ["add", "db.json"])?;
-    run_git(&paths.root, ["commit", "--no-verify", "-m", "sync"])?;
+    run_git(&paths.root, ["commit", "--no-verify", "-m", "bot: automated sync"])?;
 
     let pull_output = run_git_output(&paths.root, ["pull", "--rebase"])?;
     if !pull_output.status.success() {
@@ -72,7 +72,7 @@ pub async fn run_sync_worker(paths: &AppPaths) -> Result<(), AppError> {
         Command::new("git").arg("-C").arg(&paths.root).arg("status").arg("--porcelain").output()?;
     if !post_import_status.stdout.is_empty() {
         run_git(&paths.root, ["add", "db.json"])?;
-        run_git(&paths.root, ["commit", "--no-verify", "-m", "sync"])?;
+        run_git(&paths.root, ["commit", "--no-verify", "-m", "bot: automated sync"])?;
     }
 
     run_git(&paths.root, ["push"])?;

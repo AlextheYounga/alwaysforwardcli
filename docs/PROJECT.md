@@ -87,7 +87,7 @@ __trash__
   2. Runs git status --porcelain.
   3. If the working tree is dirty, run the `git2` equivalent commands:
      - git add db.json
-     - git commit --no-verify -m "sync"
+      - git commit --no-verify -m "bot: automated sync"
      - git pull --rebase
      - git push
   4. On rebase conflict: writes db.json.conflict-<ulid> and exits. The CLI surfaces the message “Sync conflict detected – manual merge required” on the next invocation. The application never resolves conflicts automatically.
