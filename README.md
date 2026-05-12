@@ -1,176 +1,206 @@
 # Always Forward
 
-A personal, terminal-first goal alignment CLI.
+A terminal-first goal alignment system that keeps you focused on what matters.
 
-Always Forward stores your planning data in SQLite and mirrors it to a git-tracked `db.json` file so your state can be shared across machines.
+**Why Always Forward?** Most task managers let you create unlimited tasks and goals, leading to scattered focus and forgotten priorities. Always Forward enforces a disciplined structure: max 3 concurrent goals, mandatory success criteria, and immutable deadlines that keep you accountable to your original commitments.
 
-## Core model
+## Features
 
-The system enforces a 3-tier structure:
+- **3-tier alignment**: Goals → Milestones → Actions
+- **Enforced constraints**: Max 3 active goals, required success criteria, date validation
+- **Priority levels**: LOW, MEDIUM, HIGH for all work items
+- **Git-backed sync**: Automatic version control of your data
+- **Offline-first**: All data stored locally in SQLite
 
-- Goals (long horizon, top-level)
-- Milestones (linked to goals)
-- Actions (linked to goals, optional milestone link)
-
-Supporting lists:
-
-- Burns (quick one-off tasks, not linked)
-- Ideas (future possibilities, `ACTIVE` / `ARCHIVED`)
-
-## Rule set enforced by the CLI
-
-- Max 3 concurrent `ACTIVE` goals.
-- Goal success criteria is required.
-- Goal due date defaults to `today + 90 days`.
-- Goal due date cannot be changed after creation.
-- Milestone due date defaults to `today + 14 days`, must stay in `14..=28` days.
-- Action due date defaults to `today + 3 days`, must stay in `1..=3` days.
-- Burn due date defaults to `today + 1 day`, must stay in `0..=3` days.
-- Completion is always manual.
-
-Dates are provided in `YYYY-MM-DD`.
-
-## Tech stack
-
-- Rust (edition 2024)
-- `clap` for CLI parsing
-- `sqlx` + SQLite for persistence
-- `tokio` async runtime
-- `serde`/`serde_json` for `db.json` export
-- `ulid` for ids
-
-## Project layout
-
-- `src/main.rs` - CLI command routing
-- `src/schema.rs` - table definitions and constraints
-- `src/models/` - CRUD and business rules per entity
-- `src/sync.rs` - JSON export + git sync worker
-- `tests/` - CLI integration tests and rule coverage
-- `docs/PROJECT.md` - product and behavior specification
-
-## Configuration and data directory
-
-By default the app stores data in:
-
-`$HOME/.config/alwaysforward/`
-
-Override with:
-
-`ALWAYSFORWARD_HOME=/custom/path`
-
-Directory contents:
-
-- `alwaysforward.db` - SQLite database
-- `db.json` - exported snapshot used for git sync
-- `.git/` - local git repository
-- `.gitignore`
-
-## Quick start
-
-Build:
+## Installation
 
 ```bash
-cargo build
+git clone <repo-url>
+cd alwaysforward
+cargo build --release
 ```
 
-Initialize storage:
+The binary will be at `target/release/alwaysforward`.
+
+## Getting Started
+
+### 1. Initialize
 
 ```bash
-cargo run -- init
+alwaysforward init
 ```
 
-Create a goal:
+This creates the data directory at `~/.config/alwaysforward/` with a SQLite database and git repository.
+
+### 2. Create Your First Goal
 
 ```bash
-cargo run -- goals add \
-  --title "Ship CLI v1" \
-  --success-criteria "All acceptance tests pass"
+alwaysforward goals add \
+  --title "Learn Rust" \
+  --success-criteria "Build and ship a CLI tool" \
+  --priority HIGH
 ```
 
-List goals:
+### 3. Break It Down
 
 ```bash
-cargo run -- goals list
-```
+# List goals to get the ID
+alwaysforward goals list
 
-Create a milestone:
-
-```bash
-cargo run -- milestones add \
+# Add a milestone (14-28 day horizon)
+alwaysforward milestones add \
   --goal-id <GOAL_ID> \
-  --title "Stabilize core flows" \
-  --success-criteria "CRUD and sync paths verified"
-```
+  --title "Complete Rust book" \
+  --success-criteria "Finish all 20 chapters" \
+  --priority MEDIUM
 
-Create an action:
-
-```bash
-cargo run -- actions add \
+# Add an action (1-3 day horizon)
+alwaysforward actions add \
   --goal-id <GOAL_ID> \
-  --milestone-id <MILESTONE_ID> \
-  --title "Write integration tests" \
-  --success-criteria "All tests green"
+  --title "Read chapters 1-3" \
+  --success-criteria "Complete exercises" \
+  --priority HIGH
 ```
 
-Create a burn item:
+## Core Concepts
+
+### The Three Tiers
+
+| Type | Horizon | Requirements |
+|------|---------|--------------|
+| **Goals** | 3 months | Max 3 active, required success criteria, immutable due date |
+| **Milestones** | 2-4 weeks | Linked to goal, required success criteria |
+| **Actions** | 1-3 days | Linked to goal, optional milestone link |
+
+### Supporting Lists
+
+- **Burns** — Quick tasks that don't fit your goals (inbox zero, errands)
+- **Ideas** — Capture future possibilities without commitment
+
+### Priorities
+
+All items (goals, milestones, actions, burns) support three priority levels:
+- `HIGH` — Critical, blocking, or time-sensitive
+- `MEDIUM` — Normal priority (default)
+- `LOW` — Nice to have, not urgent
+
+## Command Reference
+
+### Goals
 
 ```bash
-cargo run -- burns add --title "Refactor helper functions"
+alwaysforward goals add --title "..." --success-criteria "..." [--priority LOW|MEDIUM|HIGH] [--due YYYY-MM-DD]
+alwaysforward goals list
+alwaysforward goals update --id <ID> [--title "..."] [--priority ...] [--status ...]
+alwaysforward goals complete --id <ID>
+alwaysforward goals delete --id <ID>
 ```
 
-Capture an idea:
+### Milestones
 
 ```bash
-cargo run -- ideas add --title "Add TUI mode"
+alwaysforward milestones add --goal-id <ID> --title "..." --success-criteria "..." [--priority ...] [--due YYYY-MM-DD]
+alwaysforward milestones list
+alwaysforward milestones update --id <ID> [options]
+alwaysforward milestones complete --id <ID>
+alwaysforward milestones delete --id <ID>
 ```
 
-Set a setting:
+### Actions
 
 ```bash
-cargo run -- settings set --key editor --value nvim --type string
+alwaysforward actions add --goal-id <ID> --title "..." --success-criteria "..." [--milestone-id <ID>] [--priority ...]
+alwaysforward actions list
+alwaysforward actions update --id <ID> [options]
+alwaysforward actions complete --id <ID>
+alwaysforward actions delete --id <ID>
 ```
 
-## Command groups
+### Burns & Ideas
 
-- `alwaysforward init`
-- `alwaysforward sync-worker`
-- `alwaysforward goals <add|update|complete|delete|list>`
-- `alwaysforward milestones <add|update|complete|delete|list>`
-- `alwaysforward actions <add|update|complete|delete|list>`
-- `alwaysforward burns <add|update|complete|delete|list>`
-- `alwaysforward ideas <add|update|archive|delete|list>`
-- `alwaysforward settings <set|delete|list>`
+```bash
+alwaysforward burns add --title "..." [--priority ...]
+alwaysforward burns list
+alwaysforward ideas add --title "..."
+alwaysforward ideas archive --id <ID>
+```
 
-Use `--help` at any level for full flag details.
+### Settings
 
-## Sync behavior
+```bash
+alwaysforward settings set --key <KEY> --value <VALUE> --type <string|bool|int>
+alwaysforward settings list
+alwaysforward settings delete --key <KEY>
+```
 
-For mutating commands, the CLI spawns a detached background worker that:
+## Enforced Rules
 
-1. Exports database tables to `db.json` (atomic rename).
-2. Checks git status in the config directory.
-3. If dirty, runs:
-   - `git add db.json`
-   - `git commit --no-verify -m "sync"`
-   - `git pull --rebase`
-   - `git push`
+These constraints help maintain focus and prevent scope creep:
 
-On rebase conflict, the worker writes `db.json.conflict-<ulid>`. On the next run, the CLI prints:
+| Rule | Why It Exists |
+|------|---------------|
+| Max 3 active goals | Forces prioritization |
+| Required success criteria | Makes goals measurable |
+| Goal due dates are immutable | Prevents moving the goalposts |
+| Milestones: 14-28 days | Medium-term planning horizon |
+| Actions: 1-3 days | Near-term execution focus |
+| Burns: 0-3 days | Keep side tasks small |
 
-`Sync conflict detected – manual merge required`
+## Data & Sync
+
+### Where Data Lives
+
+```
+~/.config/alwaysforward/
+├── alwaysforward.db    # SQLite database (primary source)
+├── db.json             # Exported snapshot (git-tracked)
+└── .git/               # Version history
+```
+
+Override the default location:
+```bash
+export ALWAYSFORWARD_HOME=/custom/path
+```
+
+### Automatic Sync
+
+Every mutating command triggers a background sync that:
+1. Exports database to `db.json`
+2. Commits changes to git
+3. Pulls with rebase
+4. Pushes to remote
+
+If a sync conflict occurs, you'll see:
+```
+Sync conflict detected – manual merge required
+```
+
+Check for `db.json.conflict-*` files in your data directory and resolve manually.
+
+## Status Values
+
+**Goals**: `ACTIVE` → `COMPLETED` | `ABORTED` | `FAILED`
+
+**Milestones/Actions/Burns**: `BACKLOG` → `IN_PROGRESS` → `COMPLETED` (or `ON_HOLD`, `BLOCKED`, `ABORTED`)
+
+**Ideas**: `ACTIVE` | `ARCHIVED`
 
 ## Development
 
-Run quality checks:
-
 ```bash
+# Format code
 cargo fmt
+
+# Lint
 cargo clippy
+
+# Run tests
 cargo test
+
+# Run locally
+cargo run -- <args>
 ```
 
-## Status values
+## License
 
-- Goal status: `ACTIVE`, `ABORTED`, `FAILED`, `COMPLETED`
-- Task status (milestones/actions/burns): `BACKLOG`, `IN_PROGRESS`, `ON_HOLD`, `BLOCKED`, `ABORTED`, `COMPLETED`
-- Idea status: `ACTIVE`, `ARCHIVED`
+MIT
