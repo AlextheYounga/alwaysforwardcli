@@ -72,6 +72,12 @@ Only after:
 
 Then invoke the `alwaysforward-cli` skill to persist.
 
+When handing off, ensure CLI-safe command shape:
+
+- Use named flags (`--title`, `--success-criteria`, etc.), never positional title text.
+- Use uppercase priorities (`LOW`, `MEDIUM`, `HIGH`).
+- If title text includes `$`, prefer single-quoted title text to avoid shell expansion.
+
 ## Special Cases
 
 ### Ideas vs Goals

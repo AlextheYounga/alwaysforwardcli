@@ -30,6 +30,7 @@ Apply these rules when constructing commands and when explaining failures.
 - Values: `LOW`, `MEDIUM`, `HIGH`
 - Default: `MEDIUM`
 - Applies to goals, milestones, actions, and burns.
+- Case-sensitive: lowercase values like `medium` are rejected.
 
 ## Relationships
 
@@ -52,3 +53,8 @@ Apply these rules when constructing commands and when explaining failures.
 - `description` - freeform context
 - `notes` - running log
 - `target_value` / `target_units` - for measurable targets (e.g., "run 5 miles")
+
+## CLI Argument Shape
+
+- `add` flows require named flags for fields (for example, `--title`), not positional values.
+- For goals, `--success-criteria` is mandatory and `--description` is optional.

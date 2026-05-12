@@ -3,6 +3,30 @@
 Run commands as `alwaysforward <group> <action> ...`.  
 In development: `cargo run -- <args>`.
 
+## Parsing Gotchas (Important)
+
+- `add` commands do not accept positional titles. Always pass `--title "..."`.
+- For goals, `--success-criteria` is required. `--description` is optional context and does not replace success criteria.
+- Priorities are uppercase only: `LOW`, `MEDIUM`, `HIGH`.
+- If your title contains `$`, quote safely with single quotes (`'...'`) or escape (`\$`) to avoid shell expansion.
+
+```bash
+# Wrong: positional title
+alwaysforward goals add "Monthly Income Goal" --priority MEDIUM
+
+# Correct
+alwaysforward goals add \
+  --title "Monthly Income Goal" \
+  --success-criteria "Earn at least $3000 in one month for 2 consecutive months" \
+  --priority HIGH
+
+# Safer when title includes a dollar sign
+alwaysforward goals add \
+  --title '$3000 monthly income goal' \
+  --success-criteria "First month with >= $3000 income" \
+  --priority HIGH
+```
+
 ## Groups
 
 | Group | Actions |

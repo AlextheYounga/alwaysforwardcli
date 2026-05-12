@@ -104,6 +104,7 @@ struct SettingsCommand {
 }
 
 #[derive(Subcommand)]
+#[expect(clippy::large_enum_variant, reason = "CLI enum payload sizes follow clap args structs")]
 enum IdeaAction {
     Add(IdeaAddArgs),
     Update(ItemUpdateArgs),
@@ -272,6 +273,7 @@ async fn handle_command(connection: &mut SqliteConnection, command: Command) -> 
     }
 }
 
+#[expect(clippy::too_many_lines, reason = "single dispatch function keeps command behavior explicit")]
 async fn handle_goals(connection: &mut SqliteConnection, command: ItemCommand) -> Result<bool, AppError> {
     match command.action {
         ItemAction::Add(args) => {

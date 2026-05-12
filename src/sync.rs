@@ -6,7 +6,7 @@ use sqlx::{Column, Row, SqliteConnection, sqlite::SqliteRow};
 use std::env::current_exe;
 use std::fs;
 use std::path::Path;
-use std::process::{Command, Stdio};
+use std::process::{Command, Output, Stdio};
 
 #[derive(Serialize)]
 struct Export {
@@ -44,10 +44,21 @@ pub async fn run_sync_worker(paths: &AppPaths) -> Result<(), AppError> {
     if !status.stdout.is_empty() {
         run_git(&paths.root, ["add", "db.json"])?;
         run_git(&paths.root, ["commit", "--no-verify", "-m", "sync"])?;
-        if run_git(&paths.root, ["pull", "--rebase"]).is_err() {
-            let conflict_path = paths.root.join(format!("db.json.conflict-{}", ulid::Ulid::new()));
-            fs::copy(&paths.json_path, conflict_path)?;
-            return Ok(());
+        let pull_output = run_git_output(&paths.root, ["pull", "--rebase"])?;
+        if !pull_output.status.success() {
+            let stderr = String::from_utf8_lossy(&pull_output.stderr);
+            let stdout = String::from_utf8_lossy(&pull_output.stdout);
+            let git_message = format!("{stderr}\n{stdout}");
+
+            if is_merge_conflict_error(&git_message) {
+                let conflict_path = paths.root.join(format!("db.json.conflict-{}", ulid::Ulid::new()));
+                fs::copy(&paths.json_path, conflict_path)?;
+                return Ok(());
+            }
+
+            let trimmed = git_message.trim();
+            let detail = if trimmed.is_empty() { "unknown git error" } else { trimmed };
+            return Err(AppError::InvalidInput(format!("git pull --rebase failed: {detail}")));
         }
         run_git(&paths.root, ["push"])?;
     }
@@ -101,9 +112,44 @@ fn sqlite_value_to_json(row: &SqliteRow, index: usize) -> serde_json::Value {
 }
 
 fn run_git<const N: usize>(root: &Path, args: [&str; N]) -> Result<(), AppError> {
-    let status = Command::new("git").arg("-C").arg(root).args(args).status()?;
-    if status.success() {
+    let output = run_git_output(root, args)?;
+    if output.status.success() {
         return Ok(());
     }
-    Err(AppError::InvalidInput("git command failed".to_string()))
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let message = format!("{}\n{}", stderr.trim(), stdout.trim());
+    let detail = message.trim();
+    if detail.is_empty() {
+        return Err(AppError::InvalidInput("git command failed".to_string()));
+    }
+    Err(AppError::InvalidInput(format!("git command failed: {detail}")))
+}
+
+fn run_git_output<const N: usize>(root: &Path, args: [&str; N]) -> Result<Output, AppError> {
+    Command::new("git").arg("-C").arg(root).args(args).output().map_err(AppError::from)
+}
+
+fn is_merge_conflict_error(message: &str) -> bool {
+    let normalized = message.to_ascii_lowercase();
+    normalized.contains("conflict (")
+        || normalized.contains("merge conflict")
+        || normalized.contains("resolve all conflicts manually")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_merge_conflict_error;
+
+    #[test]
+    fn detects_pull_rebase_conflict_message() {
+        let stderr = "CONFLICT (content): Merge conflict in db.json\n";
+        assert!(is_merge_conflict_error(stderr));
+    }
+
+    #[test]
+    fn does_not_treat_missing_tracking_as_merge_conflict() {
+        let stderr = "There is no tracking information for the current branch.\n";
+        assert!(!is_merge_conflict_error(stderr));
+    }
 }

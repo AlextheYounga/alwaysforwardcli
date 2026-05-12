@@ -73,3 +73,31 @@ fn conflict_marker_is_reported_on_next_cli_invocation() {
 
     let _ = fs::remove_dir_all(home);
 }
+
+#[test]
+fn sync_worker_non_conflict_pull_failure_does_not_create_conflict_marker() {
+    let home = new_home("sync-non-conflict-pull-failure");
+
+    let add_output = run(&home, &["goals", "add", "--title", "goal", "--success-criteria", "done"]);
+    assert!(add_output.status.success());
+
+    let worker_output = run(&home, &["sync-worker"]);
+    assert!(!worker_output.status.success());
+
+    let entries_result = fs::read_dir(&home);
+    assert!(entries_result.is_ok());
+    if let Ok(entries) = entries_result {
+        let mut has_conflict_marker = false;
+        for entry in entries.flatten() {
+            if let Some(name) = entry.file_name().to_str()
+                && name.starts_with("db.json.conflict-")
+            {
+                has_conflict_marker = true;
+                break;
+            }
+        }
+        assert!(!has_conflict_marker);
+    }
+
+    let _ = fs::remove_dir_all(home);
+}
