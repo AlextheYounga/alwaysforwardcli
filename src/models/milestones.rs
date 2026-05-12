@@ -1,5 +1,5 @@
 use crate::error::AppError;
-use crate::models::common::{date_or_default, new_id, timestamp, validate_due_range};
+use crate::models::common::{date_or_default, new_id, normalize_priority, timestamp, validate_due_range};
 use sqlx::SqliteConnection;
 
 #[derive(Debug, sqlx::FromRow)]
@@ -14,6 +14,7 @@ pub struct Milestone {
     pub target_value: Option<f64>,
     pub target_units: Option<String>,
     pub status: String,
+    pub priority: String,
     pub notes: String,
     pub created_at: String,
     pub updated_at: String,
@@ -24,6 +25,7 @@ pub struct MilestoneAddInput<'a> {
     pub title: &'a str,
     pub success_criteria: &'a str,
     pub due: Option<String>,
+    pub priority: Option<String>,
 }
 
 pub struct MilestoneUpdateInput<'a> {
@@ -35,6 +37,7 @@ pub struct MilestoneUpdateInput<'a> {
     pub target_value: Option<f64>,
     pub target_units: Option<String>,
     pub status: Option<String>,
+    pub priority: Option<String>,
     pub notes: Option<String>,
 }
 
@@ -42,16 +45,18 @@ pub async fn add_milestone(connection: &mut SqliteConnection, input: MilestoneAd
     ensure_goal_exists(connection, input.goal_id).await?;
     let due_date = date_or_default(input.due, 14)?;
     validate_due_range(due_date, 14, 28, "milestone due date must be within 14..=28 days")?;
+    let priority = normalize_priority(input.priority)?;
     let now = timestamp();
     sqlx::query(
-        "INSERT INTO milestones (id,goal_id,title,description,success_criteria,due_date,completed_date,target_value,target_units,status,notes,created_at,updated_at)
-         VALUES (?1,?2,?3,'',?4,?5,NULL,NULL,NULL,'BACKLOG','',?6,?6)",
+        "INSERT INTO milestones (id,goal_id,title,description,success_criteria,due_date,completed_date,target_value,target_units,status,priority,notes,created_at,updated_at)
+         VALUES (?1,?2,?3,'',?4,?5,NULL,NULL,NULL,'BACKLOG',?6,'',?7,?7)",
     )
     .bind(new_id())
     .bind(input.goal_id)
     .bind(input.title)
     .bind(input.success_criteria)
     .bind(due_date.to_string())
+    .bind(priority)
     .bind(now)
     .execute(&mut *connection)
     .await?;
@@ -69,6 +74,14 @@ pub async fn update_milestone(
     connection: &mut SqliteConnection,
     input: MilestoneUpdateInput<'_>,
 ) -> Result<(), AppError> {
+    if let Some(priority) = input.priority.as_deref()
+        && priority != "LOW"
+        && priority != "MEDIUM"
+        && priority != "HIGH"
+    {
+        return Err(AppError::InvalidInput("priority must be one of LOW, MEDIUM, HIGH"));
+    }
+
     let due_date = if let Some(due) = input.due {
         let parsed = date_or_default(Some(due), 14)?;
         validate_due_range(parsed, 14, 28, "milestone due date must be within 14..=28 days")?;
@@ -84,11 +97,12 @@ pub async fn update_milestone(
              success_criteria=COALESCE(?3,success_criteria),
              due_date=COALESCE(?4,due_date),
              target_value=COALESCE(?5,target_value),
-             target_units=COALESCE(?6,target_units),
-             status=COALESCE(?7,status),
-             notes=COALESCE(?8,notes),
-             updated_at=?9
-         WHERE id=?10",
+              target_units=COALESCE(?6,target_units),
+              status=COALESCE(?7,status),
+              priority=COALESCE(?8,priority),
+              notes=COALESCE(?9,notes),
+              updated_at=?10
+         WHERE id=?11",
     )
     .bind(input.title)
     .bind(input.description)
@@ -97,6 +111,7 @@ pub async fn update_milestone(
     .bind(input.target_value)
     .bind(input.target_units)
     .bind(input.status)
+    .bind(input.priority)
     .bind(input.notes)
     .bind(timestamp())
     .bind(input.id)

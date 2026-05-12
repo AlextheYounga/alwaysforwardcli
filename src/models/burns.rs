@@ -1,5 +1,5 @@
 use crate::error::AppError;
-use crate::models::common::{date_or_default, new_id, timestamp, validate_due_range};
+use crate::models::common::{date_or_default, new_id, normalize_priority, timestamp, validate_due_range};
 use sqlx::SqliteConnection;
 
 #[derive(Debug, sqlx::FromRow)]
@@ -13,6 +13,7 @@ pub struct Burn {
     pub target_value: Option<f64>,
     pub target_units: Option<String>,
     pub status: String,
+    pub priority: String,
     pub notes: String,
     pub created_at: String,
     pub updated_at: String,
@@ -24,23 +25,31 @@ pub struct BurnUpdateInput<'a> {
     pub description: Option<String>,
     pub success_criteria: Option<String>,
     pub due: Option<String>,
+    pub priority: Option<String>,
     pub target_value: Option<f64>,
     pub target_units: Option<String>,
     pub status: Option<String>,
     pub notes: Option<String>,
 }
 
-pub async fn add_burn(connection: &mut SqliteConnection, title: &str, due: Option<String>) -> Result<(), AppError> {
+pub async fn add_burn(
+    connection: &mut SqliteConnection,
+    title: &str,
+    due: Option<String>,
+    priority: Option<String>,
+) -> Result<(), AppError> {
     let due_date = date_or_default(due, 1)?;
     validate_due_range(due_date, 0, 3, "burn due date must be within 0..=3 days")?;
+    let priority = normalize_priority(priority)?;
     let now = timestamp();
     sqlx::query(
-        "INSERT INTO burns (id,title,description,success_criteria,due_date,completed_date,target_value,target_units,status,notes,created_at,updated_at)
-         VALUES (?1,?2,'',NULL,?3,NULL,NULL,NULL,'BACKLOG','',?4,?4)",
+        "INSERT INTO burns (id,title,description,success_criteria,due_date,completed_date,target_value,target_units,status,priority,notes,created_at,updated_at)
+         VALUES (?1,?2,'',NULL,?3,NULL,NULL,NULL,'BACKLOG',?4,'',?5,?5)",
     )
     .bind(new_id())
     .bind(title)
     .bind(due_date.to_string())
+    .bind(priority)
     .bind(now)
     .execute(&mut *connection)
     .await?;
@@ -54,6 +63,14 @@ pub async fn list(connection: &mut SqliteConnection) -> Result<Vec<Burn>, AppErr
 }
 
 pub async fn update_burn(connection: &mut SqliteConnection, input: BurnUpdateInput<'_>) -> Result<(), AppError> {
+    if let Some(priority) = input.priority.as_deref()
+        && priority != "LOW"
+        && priority != "MEDIUM"
+        && priority != "HIGH"
+    {
+        return Err(AppError::InvalidInput("priority must be one of LOW, MEDIUM, HIGH"));
+    }
+
     let due_date = if let Some(due) = input.due {
         let parsed = date_or_default(Some(due), 1)?;
         validate_due_range(parsed, 0, 3, "burn due date must be within 0..=3 days")?;
@@ -69,11 +86,12 @@ pub async fn update_burn(connection: &mut SqliteConnection, input: BurnUpdateInp
              success_criteria=COALESCE(?3,success_criteria),
              due_date=COALESCE(?4,due_date),
              target_value=COALESCE(?5,target_value),
-             target_units=COALESCE(?6,target_units),
-             status=COALESCE(?7,status),
-             notes=COALESCE(?8,notes),
-             updated_at=?9
-         WHERE id=?10",
+              target_units=COALESCE(?6,target_units),
+              status=COALESCE(?7,status),
+              priority=COALESCE(?8,priority),
+              notes=COALESCE(?9,notes),
+              updated_at=?10
+         WHERE id=?11",
     )
     .bind(input.title)
     .bind(input.description)
@@ -82,6 +100,7 @@ pub async fn update_burn(connection: &mut SqliteConnection, input: BurnUpdateInp
     .bind(input.target_value)
     .bind(input.target_units)
     .bind(input.status)
+    .bind(input.priority)
     .bind(input.notes)
     .bind(timestamp())
     .bind(input.id)

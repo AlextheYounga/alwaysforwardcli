@@ -1,5 +1,5 @@
 use crate::error::AppError;
-use crate::models::common::{date_or_default, new_id, timestamp, validate_due_range};
+use crate::models::common::{date_or_default, new_id, normalize_priority, timestamp, validate_due_range};
 use crate::models::milestones::{ensure_goal_exists, ensure_milestone_exists};
 use sqlx::SqliteConnection;
 
@@ -16,6 +16,7 @@ pub struct Action {
     pub target_value: Option<f64>,
     pub target_units: Option<String>,
     pub status: String,
+    pub priority: String,
     pub notes: String,
     pub created_at: String,
     pub updated_at: String,
@@ -27,6 +28,7 @@ pub struct ActionAddInput<'a> {
     pub title: &'a str,
     pub success_criteria: &'a str,
     pub due: Option<String>,
+    pub priority: Option<String>,
 }
 
 pub struct ActionUpdateInput<'a> {
@@ -38,6 +40,7 @@ pub struct ActionUpdateInput<'a> {
     pub target_value: Option<f64>,
     pub target_units: Option<String>,
     pub status: Option<String>,
+    pub priority: Option<String>,
     pub notes: Option<String>,
 }
 
@@ -48,10 +51,11 @@ pub async fn add_action(connection: &mut SqliteConnection, input: ActionAddInput
     }
     let due_date = date_or_default(input.due, 3)?;
     validate_due_range(due_date, 1, 3, "action due date must be within 1..=3 days")?;
+    let priority = normalize_priority(input.priority)?;
     let now = timestamp();
     sqlx::query(
-        "INSERT INTO actions (id,goal_id,milestone_id,title,description,success_criteria,due_date,completed_date,target_value,target_units,status,notes,created_at,updated_at)
-         VALUES (?1,?2,?3,?4,'',?5,?6,NULL,NULL,NULL,'BACKLOG','',?7,?7)",
+        "INSERT INTO actions (id,goal_id,milestone_id,title,description,success_criteria,due_date,completed_date,target_value,target_units,status,priority,notes,created_at,updated_at)
+         VALUES (?1,?2,?3,?4,'',?5,?6,NULL,NULL,NULL,'BACKLOG',?7,'',?8,?8)",
     )
     .bind(new_id())
     .bind(input.goal_id)
@@ -59,6 +63,7 @@ pub async fn add_action(connection: &mut SqliteConnection, input: ActionAddInput
     .bind(input.title)
     .bind(input.success_criteria)
     .bind(due_date.to_string())
+    .bind(priority)
     .bind(now)
     .execute(&mut *connection)
     .await?;
@@ -73,6 +78,14 @@ pub async fn list(connection: &mut SqliteConnection) -> Result<Vec<Action>, AppE
 }
 
 pub async fn update_action(connection: &mut SqliteConnection, input: ActionUpdateInput<'_>) -> Result<(), AppError> {
+    if let Some(priority) = input.priority.as_deref()
+        && priority != "LOW"
+        && priority != "MEDIUM"
+        && priority != "HIGH"
+    {
+        return Err(AppError::InvalidInput("priority must be one of LOW, MEDIUM, HIGH"));
+    }
+
     let due_date = if let Some(due) = input.due {
         let parsed = date_or_default(Some(due), 3)?;
         validate_due_range(parsed, 1, 3, "action due date must be within 1..=3 days")?;
@@ -88,11 +101,12 @@ pub async fn update_action(connection: &mut SqliteConnection, input: ActionUpdat
              success_criteria=COALESCE(?3,success_criteria),
              due_date=COALESCE(?4,due_date),
              target_value=COALESCE(?5,target_value),
-             target_units=COALESCE(?6,target_units),
-             status=COALESCE(?7,status),
-             notes=COALESCE(?8,notes),
-             updated_at=?9
-         WHERE id=?10",
+              target_units=COALESCE(?6,target_units),
+              status=COALESCE(?7,status),
+              priority=COALESCE(?8,priority),
+              notes=COALESCE(?9,notes),
+              updated_at=?10
+         WHERE id=?11",
     )
     .bind(input.title)
     .bind(input.description)
@@ -101,6 +115,7 @@ pub async fn update_action(connection: &mut SqliteConnection, input: ActionUpdat
     .bind(input.target_value)
     .bind(input.target_units)
     .bind(input.status)
+    .bind(input.priority)
     .bind(input.notes)
     .bind(timestamp())
     .bind(input.id)

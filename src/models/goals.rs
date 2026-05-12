@@ -1,5 +1,5 @@
 use crate::error::AppError;
-use crate::models::common::{date_or_default, new_id, timestamp, validate_due_range};
+use crate::models::common::{date_or_default, new_id, normalize_priority, timestamp, validate_due_range};
 use chrono::Utc;
 use sqlx::SqliteConnection;
 
@@ -14,6 +14,7 @@ pub struct Goal {
     pub target_value: Option<f64>,
     pub target_units: Option<String>,
     pub status: String,
+    pub priority: String,
     pub notes: String,
     pub created_at: String,
     pub updated_at: String,
@@ -27,33 +28,38 @@ pub struct GoalUpdateInput<'a> {
     pub target_value: Option<f64>,
     pub target_units: Option<String>,
     pub status: Option<String>,
+    pub priority: Option<String>,
     pub notes: Option<String>,
 }
 
-pub async fn add_goal(
-    connection: &mut SqliteConnection,
-    title: &str,
-    success_criteria: &str,
-    due: Option<String>,
-) -> Result<(), AppError> {
+pub struct GoalAddInput<'a> {
+    pub title: &'a str,
+    pub success_criteria: &'a str,
+    pub due: Option<String>,
+    pub priority: Option<String>,
+}
+
+pub async fn add_goal(connection: &mut SqliteConnection, input: GoalAddInput<'_>) -> Result<(), AppError> {
     let active_count: i64 =
         sqlx::query_scalar("SELECT COUNT(*) FROM goals WHERE status='ACTIVE'").fetch_one(&mut *connection).await?;
     if active_count >= 3 {
         return Err(AppError::InvalidInput("at most 3 active goals are allowed"));
     }
 
-    let due_date = date_or_default(due, 90)?;
+    let due_date = date_or_default(input.due, 90)?;
     validate_due_range(due_date, 0, 90, "goal due date must be within 0..=90 days")?;
+    let normalized_priority = normalize_priority(input.priority)?;
 
     let now = timestamp();
     sqlx::query(
-        "INSERT INTO goals (id,title,description,success_criteria,due_date,completed_date,target_value,target_units,status,notes,created_at,updated_at)
-         VALUES (?1,?2,'',?3,?4,NULL,NULL,NULL,'ACTIVE','',?5,?5)",
+        "INSERT INTO goals (id,title,description,success_criteria,due_date,completed_date,target_value,target_units,status,priority,notes,created_at,updated_at)
+         VALUES (?1,?2,'',?3,?4,NULL,NULL,NULL,'ACTIVE',?5,'',?6,?6)",
     )
     .bind(new_id())
-    .bind(title)
-    .bind(success_criteria)
+    .bind(input.title)
+    .bind(input.success_criteria)
     .bind(due_date.to_string())
+    .bind(normalized_priority)
     .bind(now)
     .execute(&mut *connection)
     .await?;
@@ -67,6 +73,14 @@ pub async fn list(connection: &mut SqliteConnection) -> Result<Vec<Goal>, AppErr
 }
 
 pub async fn update_goal(connection: &mut SqliteConnection, input: GoalUpdateInput<'_>) -> Result<(), AppError> {
+    if let Some(priority) = input.priority.as_deref()
+        && priority != "LOW"
+        && priority != "MEDIUM"
+        && priority != "HIGH"
+    {
+        return Err(AppError::InvalidInput("priority must be one of LOW, MEDIUM, HIGH"));
+    }
+
     if input.status.as_deref() == Some("ACTIVE") {
         let current_status = sqlx::query_scalar::<_, String>("SELECT status FROM goals WHERE id=?1")
             .bind(input.id)
@@ -88,11 +102,12 @@ pub async fn update_goal(connection: &mut SqliteConnection, input: GoalUpdateInp
              description=COALESCE(?2,description),
              success_criteria=COALESCE(?3,success_criteria),
              target_value=COALESCE(?4,target_value),
-             target_units=COALESCE(?5,target_units),
-             status=COALESCE(?6,status),
-             notes=COALESCE(?7,notes),
-             updated_at=?8
-         WHERE id=?9",
+              target_units=COALESCE(?5,target_units),
+              status=COALESCE(?6,status),
+              priority=COALESCE(?7,priority),
+              notes=COALESCE(?8,notes),
+              updated_at=?9
+         WHERE id=?10",
     )
     .bind(input.title)
     .bind(input.description)
@@ -100,6 +115,7 @@ pub async fn update_goal(connection: &mut SqliteConnection, input: GoalUpdateInp
     .bind(input.target_value)
     .bind(input.target_units)
     .bind(input.status)
+    .bind(input.priority)
     .bind(input.notes)
     .bind(timestamp())
     .bind(input.id)

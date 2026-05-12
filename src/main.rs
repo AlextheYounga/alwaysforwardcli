@@ -13,7 +13,9 @@ use models::actions::{
     ActionAddInput, ActionUpdateInput, add_action, complete_action, delete_action, list as list_actions, update_action,
 };
 use models::burns::{BurnUpdateInput, add_burn, complete_burn, delete_burn, list as list_burns, update_burn};
-use models::goals::{GoalUpdateInput, add_goal, complete_goal, delete_goal, list as list_goals, update_goal};
+use models::goals::{
+    GoalAddInput, GoalUpdateInput, add_goal, complete_goal, delete_goal, list as list_goals, update_goal,
+};
 use models::ideas::{IdeaUpdateInput, add_idea, archive_idea, delete_idea, list as list_ideas, update_idea};
 use models::milestones::{
     MilestoneAddInput, MilestoneUpdateInput, add_milestone, complete_milestone, delete_milestone,
@@ -125,6 +127,8 @@ struct ItemAddArgs {
     success_criteria: Option<String>,
     #[arg(long)]
     due: Option<String>,
+    #[arg(long)]
+    priority: Option<String>,
 }
 
 #[derive(Args)]
@@ -137,6 +141,8 @@ struct ItemAddWithGoalArgs {
     success_criteria: String,
     #[arg(long)]
     due: Option<String>,
+    #[arg(long)]
+    priority: Option<String>,
 }
 
 #[derive(Args)]
@@ -151,6 +157,8 @@ struct ActionAddArgs {
     success_criteria: String,
     #[arg(long)]
     due: Option<String>,
+    #[arg(long)]
+    priority: Option<String>,
 }
 
 #[derive(Args)]
@@ -173,6 +181,8 @@ struct ItemUpdateArgs {
     status: Option<String>,
     #[arg(long)]
     notes: Option<String>,
+    #[arg(long)]
+    priority: Option<String>,
 }
 
 #[derive(Args)]
@@ -268,7 +278,11 @@ async fn handle_goals(connection: &mut SqliteConnection, command: ItemCommand) -
             let Some(success_criteria) = args.success_criteria.as_deref() else {
                 return Err(AppError::InvalidInput("goal requires --success-criteria"));
             };
-            add_goal(connection, &args.title, success_criteria, args.due).await?;
+            add_goal(
+                connection,
+                GoalAddInput { title: &args.title, success_criteria, due: args.due, priority: args.priority },
+            )
+            .await?;
             Ok(true)
         }
         ItemAction::Update(args) => {
@@ -286,6 +300,7 @@ async fn handle_goals(connection: &mut SqliteConnection, command: ItemCommand) -
                     target_units: args.target_units,
                     status: args.status,
                     notes: args.notes,
+                    priority: args.priority,
                 },
             )
             .await?;
@@ -308,6 +323,7 @@ async fn handle_goals(connection: &mut SqliteConnection, command: ItemCommand) -
                     &goal.completed_date,
                     &goal.target_value,
                     &goal.target_units,
+                    &goal.priority,
                     &goal.notes,
                     &goal.created_at,
                     &goal.updated_at,
@@ -329,6 +345,7 @@ async fn handle_milestones(connection: &mut SqliteConnection, command: ItemComma
                     title: &args.title,
                     success_criteria: &args.success_criteria,
                     due: args.due,
+                    priority: args.priority,
                 },
             )
             .await?;
@@ -347,6 +364,7 @@ async fn handle_milestones(connection: &mut SqliteConnection, command: ItemComma
                     target_units: args.target_units,
                     status: args.status,
                     notes: args.notes,
+                    priority: args.priority,
                 },
             )
             .await?;
@@ -380,6 +398,7 @@ async fn handle_actions(connection: &mut SqliteConnection, command: ActionComman
                     title: &args.title,
                     success_criteria: &args.success_criteria,
                     due: args.due,
+                    priority: args.priority,
                 },
             )
             .await?;
@@ -398,6 +417,7 @@ async fn handle_actions(connection: &mut SqliteConnection, command: ActionComman
                     target_units: args.target_units,
                     status: args.status,
                     notes: args.notes,
+                    priority: args.priority,
                 },
             )
             .await?;
@@ -423,7 +443,7 @@ async fn handle_actions(connection: &mut SqliteConnection, command: ActionComman
 async fn handle_burns(connection: &mut SqliteConnection, command: ItemCommand) -> Result<bool, AppError> {
     match command.action {
         ItemAction::Add(args) => {
-            add_burn(connection, &args.title, args.due).await?;
+            add_burn(connection, &args.title, args.due, args.priority).await?;
             Ok(true)
         }
         ItemAction::Update(args) => {
@@ -439,6 +459,7 @@ async fn handle_burns(connection: &mut SqliteConnection, command: ItemCommand) -
                     target_units: args.target_units,
                     status: args.status,
                     notes: args.notes,
+                    priority: args.priority,
                 },
             )
             .await?;
@@ -461,6 +482,7 @@ async fn handle_burns(connection: &mut SqliteConnection, command: ItemCommand) -
                     &burn.completed_date,
                     &burn.target_value,
                     &burn.target_units,
+                    &burn.priority,
                     &burn.notes,
                     &burn.created_at,
                     &burn.updated_at,
@@ -550,6 +572,7 @@ fn print_milestone_row(milestone: &models::milestones::Milestone) {
         &milestone.completed_date,
         &milestone.target_value,
         &milestone.target_units,
+        &milestone.priority,
         &milestone.notes,
         &milestone.created_at,
         &milestone.updated_at,
@@ -567,6 +590,7 @@ fn print_action_row(action: &models::actions::Action) {
         &action.completed_date,
         &action.target_value,
         &action.target_units,
+        &action.priority,
         &action.notes,
         &action.created_at,
         &action.updated_at,

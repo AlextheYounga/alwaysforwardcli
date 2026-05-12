@@ -1,5 +1,5 @@
 use crate::error::AppError;
-use sqlx::SqliteConnection;
+use sqlx::{Row, SqliteConnection};
 
 const SCHEMA_SQL: &str = "PRAGMA foreign_keys = ON;
 
@@ -13,6 +13,7 @@ CREATE TABLE IF NOT EXISTS goals (
     target_value REAL,
     target_units TEXT,
     status TEXT NOT NULL CHECK(status IN ('ACTIVE','ABORTED','FAILED','COMPLETED')),
+    priority TEXT NOT NULL DEFAULT 'MEDIUM' CHECK(priority IN ('LOW','MEDIUM','HIGH')),
     notes TEXT,
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
@@ -29,6 +30,7 @@ CREATE TABLE IF NOT EXISTS milestones (
     target_value REAL,
     target_units TEXT,
     status TEXT NOT NULL CHECK(status IN ('BACKLOG','IN_PROGRESS','ON_HOLD','BLOCKED','ABORTED','COMPLETED')),
+    priority TEXT NOT NULL DEFAULT 'MEDIUM' CHECK(priority IN ('LOW','MEDIUM','HIGH')),
     notes TEXT,
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL,
@@ -47,6 +49,7 @@ CREATE TABLE IF NOT EXISTS actions (
     target_value REAL,
     target_units TEXT,
     status TEXT NOT NULL CHECK(status IN ('BACKLOG','IN_PROGRESS','ON_HOLD','BLOCKED','ABORTED','COMPLETED')),
+    priority TEXT NOT NULL DEFAULT 'MEDIUM' CHECK(priority IN ('LOW','MEDIUM','HIGH')),
     notes TEXT,
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL,
@@ -64,6 +67,7 @@ CREATE TABLE IF NOT EXISTS burns (
     target_value REAL,
     target_units TEXT,
     status TEXT NOT NULL CHECK(status IN ('BACKLOG','IN_PROGRESS','ON_HOLD','BLOCKED','ABORTED','COMPLETED')),
+    priority TEXT NOT NULL DEFAULT 'MEDIUM' CHECK(priority IN ('LOW','MEDIUM','HIGH')),
     notes TEXT,
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
@@ -93,6 +97,26 @@ CREATE TABLE IF NOT EXISTS settings (
 );";
 
 pub async fn ensure_schema(connection: &mut SqliteConnection) -> Result<(), AppError> {
-    sqlx::raw_sql(SCHEMA_SQL).execute(connection).await?;
+    sqlx::raw_sql(SCHEMA_SQL).execute(&mut *connection).await?;
+    ensure_priority_column(connection, "goals").await?;
+    ensure_priority_column(connection, "milestones").await?;
+    ensure_priority_column(connection, "actions").await?;
+    ensure_priority_column(connection, "burns").await?;
+    Ok(())
+}
+
+async fn ensure_priority_column(connection: &mut SqliteConnection, table: &str) -> Result<(), AppError> {
+    let query = format!("PRAGMA table_info({table})");
+    let rows = sqlx::query(&query).fetch_all(&mut *connection).await?;
+    let has_priority = rows.iter().any(|row| row.try_get::<String, _>(1).is_ok_and(|name| name == "priority"));
+
+    if has_priority {
+        return Ok(());
+    }
+
+    let alter_sql = format!(
+        "ALTER TABLE {table} ADD COLUMN priority TEXT NOT NULL DEFAULT 'MEDIUM' CHECK(priority IN ('LOW','MEDIUM','HIGH'))"
+    );
+    sqlx::query(&alter_sql).execute(&mut *connection).await?;
     Ok(())
 }

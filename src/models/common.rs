@@ -33,3 +33,11 @@ pub fn timestamp() -> String {
 pub fn new_id() -> String {
     ulid::Ulid::new().to_string()
 }
+
+pub fn normalize_priority(priority: Option<String>) -> Result<String, AppError> {
+    let value = priority.unwrap_or_else(|| "MEDIUM".to_string());
+    match value.as_str() {
+        "LOW" | "MEDIUM" | "HIGH" => Ok(value),
+        _ => Err(AppError::InvalidInput("priority must be one of LOW, MEDIUM, HIGH")),
+    }
+}
