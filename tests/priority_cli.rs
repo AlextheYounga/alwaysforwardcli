@@ -117,7 +117,7 @@ fn priorities_default_and_can_be_updated_across_core_items() {
     let action_priority = read_priority(&home, "actions", &action_id).unwrap_or_default();
     assert_eq!(action_priority, "LOW");
 
-    let burn_output = run(&home, &["burns", "add", "--title", "burn"]);
+    let burn_output = run(&home, &["burns", "add", "--title", "burn", "--success-criteria", "done"]);
     assert!(burn_output.status.success());
     let burn_id = first_id(&home, "burns").unwrap_or_default();
     assert!(!burn_id.is_empty());

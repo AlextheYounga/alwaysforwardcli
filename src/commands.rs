@@ -4,29 +4,29 @@ use crate::cli::{
 };
 use crate::error::AppError;
 use crate::models::actions::{
-    ActionAddInput, ActionUpdateInput, add_action, complete_action, delete_action, get_action, list as list_actions,
-    update_action,
+    add_action, complete_action, delete_action, get_action, list as list_actions, update_action, ActionAddInput,
+    ActionUpdateInput,
 };
 use crate::models::burns::{
-    BurnUpdateInput, add_burn, complete_burn, delete_burn, get_burn, list as list_burns, update_burn,
+    add_burn, complete_burn, delete_burn, get_burn, list as list_burns, update_burn, BurnAddInput, BurnUpdateInput,
 };
 use crate::models::goals::{
-    GoalAddInput, GoalUpdateInput, add_goal, complete_goal, delete_goal, get_goal, list as list_goals, update_goal,
+    add_goal, complete_goal, delete_goal, get_goal, list as list_goals, update_goal, GoalAddInput, GoalUpdateInput,
 };
 use crate::models::ideas::{
-    IdeaUpdateInput, add_idea, archive_idea, delete_idea, get_idea, list as list_ideas, update_idea,
+    add_idea, archive_idea, delete_idea, get_idea, list as list_ideas, update_idea, IdeaUpdateInput,
 };
 use crate::models::memory::{delete as delete_memory, get as get_memory, list as list_memories, recall, store};
 use crate::models::milestones::{
-    MilestoneAddInput, MilestoneUpdateInput, add_milestone, complete_milestone, delete_milestone, get_milestone,
-    list as list_milestones, update_milestone,
+    add_milestone, complete_milestone, delete_milestone, get_milestone, list as list_milestones, update_milestone,
+    MilestoneAddInput, MilestoneUpdateInput,
 };
 use crate::models::settings::{delete_setting, list as list_settings, set_setting};
 use colored::Colorize;
 use sqlx::SqliteConnection;
 use std::fmt::Display;
-use tabled::Table;
 use tabled::settings::Style;
+use tabled::Table;
 
 pub async fn handle_command(connection: &mut SqliteConnection, command: Command) -> Result<bool, AppError> {
     match command {
@@ -45,12 +45,14 @@ pub async fn handle_command(connection: &mut SqliteConnection, command: Command)
 async fn handle_goals(connection: &mut SqliteConnection, command: ItemCommand) -> Result<bool, AppError> {
     match command.action {
         ItemAction::Add(args) => {
-            let Some(success_criteria) = args.success_criteria.as_deref() else {
-                return Err(AppError::InvalidInput("goal requires --success-criteria".to_string()));
-            };
             add_goal(
                 connection,
-                GoalAddInput { title: &args.title, success_criteria, due: args.due, priority: args.priority },
+                GoalAddInput {
+                    title: &args.title,
+                    success_criteria: &args.success_criteria,
+                    due: args.due,
+                    priority: args.priority,
+                },
             )
             .await?;
             Ok(true)
@@ -251,10 +253,20 @@ async fn handle_actions(connection: &mut SqliteConnection, command: ActionComman
     }
 }
 
+#[expect(clippy::too_many_lines, reason = "single dispatch function keeps command behavior explicit")]
 async fn handle_burns(connection: &mut SqliteConnection, command: ItemCommand) -> Result<bool, AppError> {
     match command.action {
         ItemAction::Add(args) => {
-            add_burn(connection, &args.title, args.due, args.priority).await?;
+            add_burn(
+                connection,
+                BurnAddInput {
+                    title: &args.title,
+                    success_criteria: &args.success_criteria,
+                    due: args.due,
+                    priority: args.priority,
+                },
+            )
+            .await?;
             Ok(true)
         }
         ItemAction::Update(args) => {
@@ -312,7 +324,7 @@ async fn handle_burns(connection: &mut SqliteConnection, command: ItemCommand) -
 async fn handle_ideas(connection: &mut SqliteConnection, command: IdeaCommand) -> Result<bool, AppError> {
     match command.action {
         IdeaAction::Add(args) => {
-            add_idea(connection, &args.title).await?;
+            add_idea(connection, &args.title, &args.success_criteria).await?;
             Ok(true)
         }
         IdeaAction::Update(args) => {

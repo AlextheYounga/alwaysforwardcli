@@ -92,7 +92,7 @@ fn milestones_actions_burns_and_ideas_support_full_cli_flow() {
     let action_complete = run(&home, &["actions", "complete", "--id", &action_id]);
     assert!(action_complete.status.success());
 
-    let burn_add = run(&home, &["burns", "add", "--title", "burn"]);
+    let burn_add = run(&home, &["burns", "add", "--title", "burn", "--success-criteria", "done"]);
     assert!(burn_add.status.success());
     let burn_list = run(&home, &["burns", "list"]);
     assert!(burn_list.status.success());
@@ -106,7 +106,7 @@ fn milestones_actions_burns_and_ideas_support_full_cli_flow() {
     let burn_complete = run(&home, &["burns", "complete", "--id", &burn_id]);
     assert!(burn_complete.status.success());
 
-    let idea_add = run(&home, &["ideas", "add", "--title", "idea"]);
+    let idea_add = run(&home, &["ideas", "add", "--title", "idea", "--success-criteria", "done"]);
     assert!(idea_add.status.success());
     let idea_list = run(&home, &["ideas", "list"]);
     assert!(idea_list.status.success());

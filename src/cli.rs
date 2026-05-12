@@ -81,7 +81,6 @@ pub struct SettingsCommand {
 }
 
 #[derive(Subcommand)]
-#[expect(clippy::large_enum_variant, reason = "CLI enum payload sizes follow clap args structs")]
 pub enum IdeaAction {
     Add(IdeaAddArgs),
     Update(ItemUpdateArgs),
@@ -118,7 +117,7 @@ pub struct ItemAddArgs {
     #[arg(long)]
     pub title: String,
     #[arg(long)]
-    pub success_criteria: Option<String>,
+    pub success_criteria: String,
     #[arg(long)]
     pub due: Option<String>,
     #[arg(long)]
@@ -183,6 +182,8 @@ pub struct ItemUpdateArgs {
 pub struct IdeaAddArgs {
     #[arg(long)]
     pub title: String,
+    #[arg(long)]
+    pub success_criteria: String,
 }
 
 #[derive(Args)]

@@ -120,9 +120,9 @@ alwaysforward actions delete --id <ID>
 ### Burns & Ideas
 
 ```bash
-alwaysforward burns add --title "..." [--priority ...]
+alwaysforward burns add --title "..." --success-criteria "..." [--priority ...]
 alwaysforward burns list
-alwaysforward ideas add --title "..."
+alwaysforward ideas add --title "..." --success-criteria "..."
 alwaysforward ideas archive --id <ID>
 ```
 

@@ -97,7 +97,7 @@ fn default_due_dates_are_applied_per_model() {
         run(&home, &["actions", "add", "--goal-id", &goal_id, "--title", "act", "--success-criteria", "done"]);
     assert!(action_output.status.success());
 
-    let burn_output = run(&home, &["burns", "add", "--title", "burn"]);
+    let burn_output = run(&home, &["burns", "add", "--title", "burn", "--success-criteria", "done"]);
     assert!(burn_output.status.success());
 
     let today = Utc::now().date_naive();
