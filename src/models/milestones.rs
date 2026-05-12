@@ -79,7 +79,7 @@ pub async fn update_milestone(
         && priority != "MEDIUM"
         && priority != "HIGH"
     {
-        return Err(AppError::InvalidInput("priority must be one of LOW, MEDIUM, HIGH"));
+        return Err(AppError::InvalidInput("priority must be one of LOW, MEDIUM, HIGH".to_string()));
     }
 
     let due_date = if let Some(due) = input.due {
@@ -135,7 +135,7 @@ pub async fn ensure_milestone_exists(connection: &mut SqliteConnection, mileston
         .fetch_optional(&mut *connection)
         .await?;
     if exists.is_none() {
-        return Err(AppError::InvalidInput("milestone_id does not exist"));
+        return Err(AppError::InvalidInput("milestone_id does not exist".to_string()));
     }
     Ok(())
 }
@@ -146,7 +146,7 @@ pub async fn ensure_goal_exists(connection: &mut SqliteConnection, goal_id: &str
         .fetch_optional(&mut *connection)
         .await?;
     if exists.is_none() {
-        return Err(AppError::InvalidInput("goal_id does not exist"));
+        return Err(AppError::InvalidInput("goal_id does not exist".to_string()));
     }
     Ok(())
 }

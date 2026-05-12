@@ -68,7 +68,7 @@ pub async fn update_burn(connection: &mut SqliteConnection, input: BurnUpdateInp
         && priority != "MEDIUM"
         && priority != "HIGH"
     {
-        return Err(AppError::InvalidInput("priority must be one of LOW, MEDIUM, HIGH"));
+        return Err(AppError::InvalidInput("priority must be one of LOW, MEDIUM, HIGH".to_string()));
     }
 
     let due_date = if let Some(due) = input.due {

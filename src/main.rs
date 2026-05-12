@@ -276,7 +276,7 @@ async fn handle_goals(connection: &mut SqliteConnection, command: ItemCommand) -
     match command.action {
         ItemAction::Add(args) => {
             let Some(success_criteria) = args.success_criteria.as_deref() else {
-                return Err(AppError::InvalidInput("goal requires --success-criteria"));
+                return Err(AppError::InvalidInput("goal requires --success-criteria".to_string()));
             };
             add_goal(
                 connection,
@@ -287,7 +287,7 @@ async fn handle_goals(connection: &mut SqliteConnection, command: ItemCommand) -
         }
         ItemAction::Update(args) => {
             if args.due.is_some() {
-                return Err(AppError::InvalidInput("goal due date cannot be changed"));
+                return Err(AppError::InvalidInput("goal due date cannot be changed".to_string()));
             }
             update_goal(
                 connection,

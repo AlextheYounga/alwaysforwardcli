@@ -43,7 +43,7 @@ pub async fn add_goal(connection: &mut SqliteConnection, input: GoalAddInput<'_>
     let active_count: i64 =
         sqlx::query_scalar("SELECT COUNT(*) FROM goals WHERE status='ACTIVE'").fetch_one(&mut *connection).await?;
     if active_count >= 3 {
-        return Err(AppError::InvalidInput("at most 3 active goals are allowed"));
+        return Err(AppError::InvalidInput("at most 3 active goals are allowed".to_string()));
     }
 
     let due_date = date_or_default(input.due, 90)?;
@@ -78,7 +78,7 @@ pub async fn update_goal(connection: &mut SqliteConnection, input: GoalUpdateInp
         && priority != "MEDIUM"
         && priority != "HIGH"
     {
-        return Err(AppError::InvalidInput("priority must be one of LOW, MEDIUM, HIGH"));
+        return Err(AppError::InvalidInput("priority must be one of LOW, MEDIUM, HIGH".to_string()));
     }
 
     if input.status.as_deref() == Some("ACTIVE") {
@@ -91,7 +91,7 @@ pub async fn update_goal(connection: &mut SqliteConnection, input: GoalUpdateInp
                 .fetch_one(&mut *connection)
                 .await?;
             if active_count >= 3 {
-                return Err(AppError::InvalidInput("at most 3 active goals are allowed"));
+                return Err(AppError::InvalidInput("at most 3 active goals are allowed".to_string()));
             }
         }
     }

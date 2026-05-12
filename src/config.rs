@@ -20,7 +20,7 @@ impl AppPaths {
         } else if let Some(home) = env::var_os("HOME") {
             PathBuf::from(home).join(".config").join("alwaysforward")
         } else {
-            return Err(AppError::InvalidInput("HOME is not set"));
+            return Err(AppError::InvalidInput("HOME is not set".to_string()));
         };
 
         Ok(Self { db_path: root.join("alwaysforward.db"), json_path: root.join("db.json"), root })
@@ -41,9 +41,16 @@ fn ensure_git_repo(root: &Path) -> Result<(), AppError> {
     if root.join(".git").exists() {
         return Ok(());
     }
-    let status = Command::new("git").arg("-C").arg(root).arg("init").arg("-b").arg("main").status()?;
+    let status = Command::new("git")
+        .arg("-C")
+        .arg(root)
+        .arg("init")
+        .arg("-b")
+        .arg("main")
+        .status()
+        .map_err(|e| AppError::InvalidInput(format!("git init failed: {e}")))?;
     if status.success() {
         return Ok(());
     }
-    Err(AppError::InvalidInput("failed to initialize git repo"))
+    Err(AppError::InvalidInput("failed to initialize git repo".to_string()))
 }

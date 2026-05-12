@@ -7,7 +7,8 @@ pub fn today() -> NaiveDate {
 
 pub fn date_or_default(date: Option<String>, default_days: i64) -> Result<NaiveDate, AppError> {
     if let Some(value) = date {
-        NaiveDate::parse_from_str(&value, "%Y-%m-%d").map_err(|_| AppError::InvalidInput("date must be YYYY-MM-DD"))
+        NaiveDate::parse_from_str(&value, "%Y-%m-%d")
+            .map_err(|_| AppError::InvalidInput("date must be YYYY-MM-DD".to_string()))
     } else {
         Ok(today() + Duration::days(default_days))
     }
@@ -21,7 +22,7 @@ pub fn validate_due_range(
 ) -> Result<(), AppError> {
     let delta = (due_date - today()).num_days();
     if delta < min_days || delta > max_days {
-        return Err(AppError::InvalidInput(label));
+        return Err(AppError::InvalidInput(label.to_string()));
     }
     Ok(())
 }
@@ -38,6 +39,6 @@ pub fn normalize_priority(priority: Option<String>) -> Result<String, AppError> 
     let value = priority.unwrap_or_else(|| "MEDIUM".to_string());
     match value.as_str() {
         "LOW" | "MEDIUM" | "HIGH" => Ok(value),
-        _ => Err(AppError::InvalidInput("priority must be one of LOW, MEDIUM, HIGH")),
+        _ => Err(AppError::InvalidInput("priority must be one of LOW, MEDIUM, HIGH".to_string())),
     }
 }

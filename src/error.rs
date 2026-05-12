@@ -7,7 +7,7 @@ pub enum AppError {
     Io(IoError),
     Db(sqlx::Error),
     Json(serde_json::Error),
-    InvalidInput(&'static str),
+    InvalidInput(String),
 }
 
 impl Display for AppError {

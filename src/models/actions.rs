@@ -83,7 +83,7 @@ pub async fn update_action(connection: &mut SqliteConnection, input: ActionUpdat
         && priority != "MEDIUM"
         && priority != "HIGH"
     {
-        return Err(AppError::InvalidInput("priority must be one of LOW, MEDIUM, HIGH"));
+        return Err(AppError::InvalidInput("priority must be one of LOW, MEDIUM, HIGH".to_string()));
     }
 
     let due_date = if let Some(due) = input.due {

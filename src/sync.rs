@@ -56,6 +56,9 @@ pub async fn run_sync_worker(paths: &AppPaths) -> Result<(), AppError> {
 }
 
 pub fn has_conflict(paths: &AppPaths) -> Result<bool, AppError> {
+    if !paths.root.exists() {
+        return Ok(false);
+    }
     for entry_result in fs::read_dir(&paths.root)? {
         let entry = entry_result?;
         if let Some(name) = entry.file_name().to_str()
@@ -102,5 +105,5 @@ fn run_git<const N: usize>(root: &Path, args: [&str; N]) -> Result<(), AppError>
     if status.success() {
         return Ok(());
     }
-    Err(AppError::InvalidInput("git command failed"))
+    Err(AppError::InvalidInput("git command failed".to_string()))
 }
