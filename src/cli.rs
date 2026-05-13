@@ -10,6 +10,7 @@ pub struct Cli {
 #[derive(Subcommand)]
 pub enum Command {
     Init,
+    Import(ImportArgs),
     SyncWorker,
     Goals(ItemCommand),
     Milestones(ItemCommandWithGoal),
@@ -18,6 +19,21 @@ pub enum Command {
     Ideas(IdeaCommand),
     Settings(SettingsCommand),
     Memory(MemoryCommand),
+}
+
+#[derive(Args)]
+#[expect(clippy::struct_excessive_bools, reason = "flags map directly to import CLI switches")]
+pub struct ImportArgs {
+    #[arg(long)]
+    pub from: String,
+    #[arg(long)]
+    pub dry_run: bool,
+    #[arg(long)]
+    pub strict: bool,
+    #[arg(long)]
+    pub replace: bool,
+    #[arg(long, default_value_t = true, action = clap::ArgAction::Set)]
+    pub backup_db: bool,
 }
 
 #[derive(Subcommand)]

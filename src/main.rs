@@ -8,14 +8,14 @@ mod schema;
 mod sync;
 
 use clap::Parser;
-use cli::{Cli, Command};
+use cli::{Cli, Command, ImportArgs};
 use commands::handle_command;
 use config::AppPaths;
 use db::open_connection;
 use error::AppError;
 use schema::ensure_schema;
 use std::process::exit;
-use sync::{has_conflict, run_sync_worker, spawn_sync_worker};
+use sync::{ImportMode, ImportOptions, has_conflict, run_import, run_sync_worker, spawn_sync_worker};
 
 #[tokio::main]
 async fn main() {
@@ -35,6 +35,7 @@ async fn run() -> Result<(), AppError> {
 
     match cli.command {
         Command::Init => init_command(&paths).await,
+        Command::Import(args) => import_command(&paths, args).await,
         Command::SyncWorker => run_sync_worker(&paths).await,
         command => app_command(&paths, command).await,
     }
@@ -54,6 +55,29 @@ async fn app_command(paths: &AppPaths, command: Command) -> Result<(), AppError>
 
     if handle_command(&mut connection, command).await? {
         let _ = spawn_sync_worker();
+    }
+
+    Ok(())
+}
+
+async fn import_command(paths: &AppPaths, args: ImportArgs) -> Result<(), AppError> {
+    paths.init_layout()?;
+    let mut connection = open_connection(paths).await?;
+    ensure_schema(&mut connection).await?;
+
+    let mode = if args.replace { ImportMode::Replace } else { ImportMode::Upsert };
+    let report = run_import(
+        &mut connection,
+        paths,
+        ImportOptions { from: args.from, dry_run: args.dry_run, strict: args.strict, mode, backup_db: args.backup_db },
+    )
+    .await?;
+
+    for table in report.tables {
+        println!(
+            "{:<12} inserted={} updated={} skipped={} errors={}",
+            table.table, table.inserted, table.updated, table.skipped, table.errors
+        );
     }
 
     Ok(())

@@ -37,7 +37,7 @@ pub async fn handle_command(connection: &mut SqliteConnection, command: Command)
         Command::Ideas(idea_command) => handle_ideas(connection, idea_command).await,
         Command::Settings(settings_command) => handle_settings(connection, settings_command).await,
         Command::Memory(memory_command) => handle_memory(connection, memory_command).await,
-        Command::Init | Command::SyncWorker => Ok(false),
+        Command::Init | Command::Import(_) | Command::SyncWorker => Ok(false),
     }
 }
 

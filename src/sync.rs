@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 use sqlx::{
     Column, Connection, Row, Sqlite, SqliteConnection, query::Query, sqlite::SqliteArguments, sqlite::SqliteRow,
 };
+use std::collections::HashSet;
 use std::env::current_exe;
 use std::fs;
 use std::path::Path;
@@ -21,6 +22,44 @@ struct Export {
     memories: Vec<serde_json::Value>,
     memory_tags: Vec<serde_json::Value>,
 }
+
+pub enum ImportMode {
+    Upsert,
+    Replace,
+}
+
+pub struct ImportOptions {
+    pub from: String,
+    pub dry_run: bool,
+    pub strict: bool,
+    pub mode: ImportMode,
+    pub backup_db: bool,
+}
+
+pub struct TableImportReport {
+    pub table: String,
+    pub inserted: usize,
+    pub updated: usize,
+    pub skipped: usize,
+    pub errors: usize,
+}
+
+pub struct ImportReport {
+    pub tables: Vec<TableImportReport>,
+}
+
+struct ColumnInfo {
+    name: String,
+    not_null: bool,
+    has_default: bool,
+}
+
+struct DryRunOptions<'a> {
+    strict: bool,
+    mode: &'a ImportMode,
+}
+
+const TABLES: [&str; 8] = ["goals", "milestones", "actions", "burns", "ideas", "settings", "memories", "memory_tags"];
 
 pub fn spawn_sync_worker() -> Result<(), AppError> {
     let exe = current_exe()?;
@@ -79,6 +118,162 @@ pub async fn run_sync_worker(paths: &AppPaths) -> Result<(), AppError> {
     Ok(())
 }
 
+pub async fn run_import(
+    connection: &mut SqliteConnection,
+    paths: &AppPaths,
+    options: ImportOptions,
+) -> Result<ImportReport, AppError> {
+    let from_path = if Path::new(&options.from).is_absolute() {
+        Path::new(&options.from).to_path_buf()
+    } else {
+        paths.root.join(&options.from)
+    };
+    let bytes = fs::read(from_path)?;
+    let snapshot: Export = serde_json::from_slice(&bytes)?;
+
+    let mut report = ImportReport { tables: Vec::new() };
+    let dry_run_options = DryRunOptions { strict: options.strict, mode: &options.mode };
+    for table in TABLES {
+        report.tables.push(dry_run_table(connection, table, rows_for_table(&snapshot, table), &dry_run_options).await?);
+    }
+
+    if options.dry_run {
+        return Ok(report);
+    }
+
+    if options.backup_db && paths.db_path.exists() {
+        let backup_path = paths.root.join(format!("alwaysforward.db.backup-{}", ulid::Ulid::new()));
+        fs::copy(&paths.db_path, backup_path)?;
+    }
+
+    let mut tx = connection.begin().await?;
+    for table in TABLES {
+        if matches!(options.mode, ImportMode::Replace) {
+            let delete_sql = format!("DELETE FROM {table}");
+            sqlx::query(&delete_sql).execute(&mut *tx).await?;
+        }
+        upsert_table(&mut tx, table, rows_for_table(&snapshot, table)).await?;
+    }
+    tx.commit().await?;
+
+    Ok(report)
+}
+
+fn rows_for_table<'a>(snapshot: &'a Export, table: &str) -> &'a [serde_json::Value] {
+    match table {
+        "goals" => &snapshot.goals,
+        "milestones" => &snapshot.milestones,
+        "actions" => &snapshot.actions,
+        "burns" => &snapshot.burns,
+        "ideas" => &snapshot.ideas,
+        "settings" => &snapshot.settings,
+        "memories" => &snapshot.memories,
+        "memory_tags" => &snapshot.memory_tags,
+        _ => &[],
+    }
+}
+
+async fn dry_run_table(
+    connection: &mut SqliteConnection,
+    table: &str,
+    rows: &[serde_json::Value],
+    options: &DryRunOptions<'_>,
+) -> Result<TableImportReport, AppError> {
+    let columns = table_columns(connection, table).await?;
+    let known: HashSet<&str> = columns.iter().map(|column| column.name.as_str()).collect();
+    let required: HashSet<&str> = columns
+        .iter()
+        .filter(|column| column.not_null && !column.has_default)
+        .map(|column| column.name.as_str())
+        .collect();
+
+    let existing = existing_conflict_keys(connection, table).await?;
+    let mut inserted = 0;
+    let mut updated = 0;
+    let mut skipped = 0;
+    let mut errors = 0;
+
+    for row in rows {
+        let Some(object) = row.as_object() else {
+            errors += 1;
+            continue;
+        };
+
+        if options.strict {
+            for field in object.keys() {
+                if !known.contains(field.as_str()) {
+                    return Err(AppError::InvalidInput(format!("{table}: unknown field {field}")));
+                }
+            }
+            for field in &required {
+                if !object.contains_key(*field) {
+                    return Err(AppError::InvalidInput(format!("{table}: missing required field {field}")));
+                }
+            }
+        } else {
+            skipped += object.keys().filter(|field| !known.contains(field.as_str())).count();
+        }
+
+        if matches!(options.mode, ImportMode::Replace) {
+            inserted += 1;
+            continue;
+        }
+
+        if let Some(key) = row_conflict_key(table, object)
+            && existing.contains(&key)
+        {
+            updated += 1;
+        } else {
+            inserted += 1;
+        }
+    }
+
+    Ok(TableImportReport { table: table.to_string(), inserted, updated, skipped, errors })
+}
+
+async fn table_columns(connection: &mut SqliteConnection, table: &str) -> Result<Vec<ColumnInfo>, AppError> {
+    let pragma = format!("PRAGMA table_info({table})");
+    let rows = sqlx::query(&pragma).fetch_all(&mut *connection).await?;
+    let mut out = Vec::new();
+    for row in rows {
+        let name: String = row.get("name");
+        let not_null: i64 = row.get("notnull");
+        let default_value: Option<String> = row.get("dflt_value");
+        out.push(ColumnInfo { name, not_null: not_null == 1, has_default: default_value.is_some() });
+    }
+    Ok(out)
+}
+
+async fn existing_conflict_keys(connection: &mut SqliteConnection, table: &str) -> Result<HashSet<String>, AppError> {
+    let mut keys = HashSet::new();
+    if table == "memory_tags" {
+        let rows = sqlx::query("SELECT memory_id, tag FROM memory_tags").fetch_all(&mut *connection).await?;
+        for row in rows {
+            let memory_id: String = row.get(0);
+            let tag: String = row.get(1);
+            keys.insert(format!("{memory_id}::{tag}"));
+        }
+        return Ok(keys);
+    }
+
+    let query = format!("SELECT id FROM {table}");
+    let rows = sqlx::query(&query).fetch_all(&mut *connection).await?;
+    for row in rows {
+        let id: String = row.get(0);
+        keys.insert(id);
+    }
+    Ok(keys)
+}
+
+fn row_conflict_key(table: &str, object: &serde_json::Map<String, serde_json::Value>) -> Option<String> {
+    if table == "memory_tags" {
+        let memory_id = object.get("memory_id")?.as_str()?;
+        let tag = object.get("tag")?.as_str()?;
+        return Some(format!("{memory_id}::{tag}"));
+    }
+    object.get("id")?.as_str().map(str::to_string)
+}
+
 async fn export_db(connection: &mut SqliteConnection) -> Result<Export, AppError> {
     Ok(Export {
         goals: read_table(connection, "goals").await?,
@@ -124,7 +319,10 @@ async fn upsert_table(
             return Err(AppError::InvalidInput(format!("invalid snapshot row for table {table}")));
         };
 
-        let columns: Vec<&str> = object.keys().map(String::as_str).collect();
+        let table_columns = table_columns_from_row(tx, table).await?;
+        let table_column_set: HashSet<&str> = table_columns.iter().map(String::as_str).collect();
+        let columns: Vec<&str> =
+            object.keys().map(String::as_str).filter(|column| table_column_set.contains(*column)).collect();
         if columns.is_empty() {
             continue;
         }
@@ -162,6 +360,20 @@ async fn upsert_table(
     }
 
     Ok(())
+}
+
+async fn table_columns_from_row(
+    tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
+    table: &str,
+) -> Result<Vec<String>, AppError> {
+    let pragma = format!("PRAGMA table_info({table})");
+    let rows = sqlx::query(&pragma).fetch_all(&mut **tx).await?;
+    let mut columns = Vec::new();
+    for row in rows {
+        let name: String = row.get("name");
+        columns.push(name);
+    }
+    Ok(columns)
 }
 
 fn conflict_target_for_table(table: &str) -> &'static str {
