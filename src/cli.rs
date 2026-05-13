@@ -83,7 +83,7 @@ pub struct SettingsCommand {
 #[derive(Subcommand)]
 pub enum IdeaAction {
     Add(IdeaAddArgs),
-    Update(ItemUpdateArgs),
+    Update(IdeaUpdateArgs),
     Archive(ArchiveArgs),
     Delete(CompleteArgs),
     List,
@@ -182,8 +182,20 @@ pub struct ItemUpdateArgs {
 pub struct IdeaAddArgs {
     #[arg(long)]
     pub title: String,
+}
+
+#[derive(Args)]
+pub struct IdeaUpdateArgs {
     #[arg(long)]
-    pub success_criteria: String,
+    pub id: String,
+    #[arg(long)]
+    pub title: Option<String>,
+    #[arg(long)]
+    pub description: Option<String>,
+    #[arg(long)]
+    pub status: Option<String>,
+    #[arg(long)]
+    pub notes: Option<String>,
 }
 
 #[derive(Args)]

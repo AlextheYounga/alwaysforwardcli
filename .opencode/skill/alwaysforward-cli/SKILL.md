@@ -47,7 +47,7 @@ alwaysforward init
 | `unexpected argument` on title text | Use `--title "..."`; add commands do not accept positional titles |
 | `unexpected argument '000 ...'` with dollar amounts | Shell expanded `$...`; use single quotes around title or escape `$` as `\$` |
 | Priority rejected | Use uppercase `LOW`, `MEDIUM`, or `HIGH` |
-| Add command rejected despite description | Include required `--success-criteria` |
+| Goals/milestones/actions/burns add rejected despite description | Include required `--success-criteria` |
 | Unknown IDs | Run `list` and map IDs from tab-separated output |
 | Missing layout | Run `alwaysforward init` |
 | Isolated testing | Set `ALWAYSFORWARD_HOME=<path>` |

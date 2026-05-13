@@ -106,7 +106,7 @@ fn milestones_actions_burns_and_ideas_support_full_cli_flow() {
     let burn_complete = run(&home, &["burns", "complete", "--id", &burn_id]);
     assert!(burn_complete.status.success());
 
-    let idea_add = run(&home, &["ideas", "add", "--title", "idea", "--success-criteria", "done"]);
+    let idea_add = run(&home, &["ideas", "add", "--title", "idea"]);
     assert!(idea_add.status.success());
     let idea_list = run(&home, &["ideas", "list"]);
     assert!(idea_list.status.success());

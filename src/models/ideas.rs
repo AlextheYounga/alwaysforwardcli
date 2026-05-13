@@ -9,12 +9,6 @@ pub struct Idea {
     pub title: String,
     #[tabled(skip)]
     pub description: String,
-    #[tabled(skip)]
-    pub success_criteria: Option<String>,
-    #[tabled(skip)]
-    pub target_value: Option<f64>,
-    #[tabled(skip)]
-    pub target_units: Option<String>,
     pub status: String,
     #[tabled(skip)]
     pub notes: String,
@@ -28,22 +22,18 @@ pub struct IdeaUpdateInput<'a> {
     pub id: &'a str,
     pub title: Option<String>,
     pub description: Option<String>,
-    pub success_criteria: Option<String>,
-    pub target_value: Option<f64>,
-    pub target_units: Option<String>,
     pub status: Option<String>,
     pub notes: Option<String>,
 }
 
-pub async fn add_idea(connection: &mut SqliteConnection, title: &str, success_criteria: &str) -> Result<(), AppError> {
+pub async fn add_idea(connection: &mut SqliteConnection, title: &str) -> Result<(), AppError> {
     let now = timestamp();
     sqlx::query(
-        "INSERT INTO ideas (id,title,description,success_criteria,target_value,target_units,status,notes,created_at,updated_at)
-         VALUES (?1,?2,'',?3,NULL,NULL,'ACTIVE','',?4,?4)",
+        "INSERT INTO ideas (id,title,description,status,notes,created_at,updated_at)
+         VALUES (?1,?2,'','ACTIVE','',?3,?3)",
     )
     .bind(new_id())
     .bind(title)
-    .bind(success_criteria)
     .bind(now)
     .execute(&mut *connection)
     .await?;
@@ -68,20 +58,14 @@ pub async fn update_idea(connection: &mut SqliteConnection, input: IdeaUpdateInp
     sqlx::query(
         "UPDATE ideas
          SET title=COALESCE(?1,title),
-             description=COALESCE(?2,description),
-             success_criteria=COALESCE(?3,success_criteria),
-             target_value=COALESCE(?4,target_value),
-             target_units=COALESCE(?5,target_units),
-             status=COALESCE(?6,status),
-             notes=COALESCE(?7,notes),
-             updated_at=?8
-         WHERE id=?9",
+              description=COALESCE(?2,description),
+              status=COALESCE(?3,status),
+              notes=COALESCE(?4,notes),
+              updated_at=?5
+         WHERE id=?6",
     )
     .bind(input.title)
     .bind(input.description)
-    .bind(input.success_criteria)
-    .bind(input.target_value)
-    .bind(input.target_units)
     .bind(input.status)
     .bind(input.notes)
     .bind(timestamp())

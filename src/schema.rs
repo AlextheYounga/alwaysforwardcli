@@ -77,9 +77,6 @@ CREATE TABLE IF NOT EXISTS ideas (
     id TEXT PRIMARY KEY,
     title TEXT NOT NULL,
     description TEXT,
-    success_criteria TEXT,
-    target_value REAL,
-    target_units TEXT,
     status TEXT NOT NULL CHECK(status IN ('ACTIVE','ARCHIVED')),
     notes TEXT,
     created_at TEXT NOT NULL,
@@ -121,6 +118,7 @@ pub async fn ensure_schema(connection: &mut SqliteConnection) -> Result<(), AppE
     ensure_priority_column(connection, "milestones").await?;
     ensure_priority_column(connection, "actions").await?;
     ensure_priority_column(connection, "burns").await?;
+    ensure_ideas_columns(connection).await?;
     Ok(())
 }
 
@@ -138,4 +136,44 @@ async fn ensure_priority_column(connection: &mut SqliteConnection, table: &str) 
     );
     sqlx::query(&alter_sql).execute(&mut *connection).await?;
     Ok(())
+}
+
+async fn ensure_ideas_columns(connection: &mut SqliteConnection) -> Result<(), AppError> {
+    let has_success_criteria = table_has_column(connection, "ideas", "success_criteria").await?;
+    let has_target_value = table_has_column(connection, "ideas", "target_value").await?;
+    let has_target_units = table_has_column(connection, "ideas", "target_units").await?;
+
+    if !has_success_criteria && !has_target_value && !has_target_units {
+        return Ok(());
+    }
+
+    sqlx::query("ALTER TABLE ideas RENAME TO ideas_old").execute(&mut *connection).await?;
+    sqlx::query(
+        "CREATE TABLE ideas (
+            id TEXT PRIMARY KEY,
+            title TEXT NOT NULL,
+            description TEXT,
+            status TEXT NOT NULL CHECK(status IN ('ACTIVE','ARCHIVED')),
+            notes TEXT,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        )",
+    )
+    .execute(&mut *connection)
+    .await?;
+    sqlx::query(
+        "INSERT INTO ideas (id,title,description,status,notes,created_at,updated_at)
+         SELECT id,title,description,status,notes,created_at,updated_at FROM ideas_old",
+    )
+    .execute(&mut *connection)
+    .await?;
+    sqlx::query("DROP TABLE ideas_old").execute(&mut *connection).await?;
+
+    Ok(())
+}
+
+async fn table_has_column(connection: &mut SqliteConnection, table: &str, column: &str) -> Result<bool, AppError> {
+    let query = format!("PRAGMA table_info({table})");
+    let rows = sqlx::query(&query).fetch_all(&mut *connection).await?;
+    Ok(rows.iter().any(|row| row.try_get::<String, _>(1).is_ok_and(|name| name == column)))
 }

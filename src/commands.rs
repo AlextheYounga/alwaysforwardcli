@@ -4,29 +4,29 @@ use crate::cli::{
 };
 use crate::error::AppError;
 use crate::models::actions::{
-    add_action, complete_action, delete_action, get_action, list as list_actions, update_action, ActionAddInput,
-    ActionUpdateInput,
+    ActionAddInput, ActionUpdateInput, add_action, complete_action, delete_action, get_action, list as list_actions,
+    update_action,
 };
 use crate::models::burns::{
-    add_burn, complete_burn, delete_burn, get_burn, list as list_burns, update_burn, BurnAddInput, BurnUpdateInput,
+    BurnAddInput, BurnUpdateInput, add_burn, complete_burn, delete_burn, get_burn, list as list_burns, update_burn,
 };
 use crate::models::goals::{
-    add_goal, complete_goal, delete_goal, get_goal, list as list_goals, update_goal, GoalAddInput, GoalUpdateInput,
+    GoalAddInput, GoalUpdateInput, add_goal, complete_goal, delete_goal, get_goal, list as list_goals, update_goal,
 };
 use crate::models::ideas::{
-    add_idea, archive_idea, delete_idea, get_idea, list as list_ideas, update_idea, IdeaUpdateInput,
+    IdeaUpdateInput, add_idea, archive_idea, delete_idea, get_idea, list as list_ideas, update_idea,
 };
 use crate::models::memory::{delete as delete_memory, get as get_memory, list as list_memories, recall, store};
 use crate::models::milestones::{
-    add_milestone, complete_milestone, delete_milestone, get_milestone, list as list_milestones, update_milestone,
-    MilestoneAddInput, MilestoneUpdateInput,
+    MilestoneAddInput, MilestoneUpdateInput, add_milestone, complete_milestone, delete_milestone, get_milestone,
+    list as list_milestones, update_milestone,
 };
 use crate::models::settings::{delete_setting, list as list_settings, set_setting};
 use colored::Colorize;
 use sqlx::SqliteConnection;
 use std::fmt::Display;
-use tabled::settings::Style;
 use tabled::Table;
+use tabled::settings::Style;
 
 pub async fn handle_command(connection: &mut SqliteConnection, command: Command) -> Result<bool, AppError> {
     match command {
@@ -324,7 +324,7 @@ async fn handle_burns(connection: &mut SqliteConnection, command: ItemCommand) -
 async fn handle_ideas(connection: &mut SqliteConnection, command: IdeaCommand) -> Result<bool, AppError> {
     match command.action {
         IdeaAction::Add(args) => {
-            add_idea(connection, &args.title, &args.success_criteria).await?;
+            add_idea(connection, &args.title).await?;
             Ok(true)
         }
         IdeaAction::Update(args) => {
@@ -334,9 +334,6 @@ async fn handle_ideas(connection: &mut SqliteConnection, command: IdeaCommand) -
                     id: &args.id,
                     title: args.title,
                     description: args.description,
-                    success_criteria: args.success_criteria,
-                    target_value: args.target_value,
-                    target_units: args.target_units,
                     status: args.status,
                     notes: args.notes,
                 },
@@ -363,9 +360,6 @@ async fn handle_ideas(connection: &mut SqliteConnection, command: IdeaCommand) -
             print_detail("Title", idea.title.green());
             print_detail("Status", idea.status.blue());
             print_detail("Description", idea.description);
-            print_detail("Success Criteria", format!("{:?}", idea.success_criteria));
-            print_detail("Target Value", format!("{:?}", idea.target_value));
-            print_detail("Target Units", format!("{:?}", idea.target_units));
             print_detail("Notes", idea.notes);
             print_detail("Created At", idea.created_at);
             print_detail("Updated At", idea.updated_at);
