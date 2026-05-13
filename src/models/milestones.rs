@@ -56,18 +56,22 @@ pub struct MilestoneUpdateInput<'a> {
     pub notes: Option<String>,
 }
 
-pub async fn add_milestone(connection: &mut SqliteConnection, input: MilestoneAddInput<'_>) -> Result<(), AppError> {
+pub async fn add_milestone(
+    connection: &mut SqliteConnection,
+    input: MilestoneAddInput<'_>,
+) -> Result<String, AppError> {
     ensure_goal_exists(connection, input.goal_id).await?;
     let due_date = date_or_default(input.due, 14)?;
     validate_due_range(due_date, 14, 28, "milestone due date must be within 14..=28 days")?;
     let priority = normalize_priority(input.priority)?;
     let status = input.status.unwrap_or_else(|| "BACKLOG".to_string());
+    let id = new_id();
     let now = timestamp();
     sqlx::query(
         "INSERT INTO milestones (id,goal_id,title,description,success_criteria,due_date,completed_date,target_value,target_units,status,priority,notes,created_at,updated_at)
          VALUES (?1,?2,?3,?4,?5,?6,NULL,?7,?8,?9,?10,?11,?12,?12)",
     )
-    .bind(new_id())
+    .bind(&id)
     .bind(input.goal_id)
     .bind(input.title)
     .bind(input.description.unwrap_or_default())
@@ -81,7 +85,7 @@ pub async fn add_milestone(connection: &mut SqliteConnection, input: MilestoneAd
     .bind(now)
     .execute(&mut *connection)
     .await?;
-    Ok(())
+    Ok(id)
 }
 
 pub async fn list(connection: &mut SqliteConnection) -> Result<Vec<Milestone>, AppError> {

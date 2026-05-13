@@ -53,7 +53,7 @@ pub struct GoalAddInput<'a> {
     pub priority: Option<String>,
 }
 
-pub async fn add_goal(connection: &mut SqliteConnection, input: GoalAddInput<'_>) -> Result<(), AppError> {
+pub async fn add_goal(connection: &mut SqliteConnection, input: GoalAddInput<'_>) -> Result<String, AppError> {
     let status = input.status.unwrap_or_else(|| "ACTIVE".to_string());
     if status == "ACTIVE" {
         let active_count: i64 =
@@ -67,12 +67,13 @@ pub async fn add_goal(connection: &mut SqliteConnection, input: GoalAddInput<'_>
     validate_due_range(due_date, 0, 90, "goal due date must be within 0..=90 days")?;
     let normalized_priority = normalize_priority(input.priority)?;
 
+    let id = new_id();
     let now = timestamp();
     sqlx::query(
         "INSERT INTO goals (id,title,description,success_criteria,due_date,completed_date,target_value,target_units,status,priority,notes,created_at,updated_at)
          VALUES (?1,?2,?3,?4,?5,NULL,?6,?7,?8,?9,?10,?11,?11)",
     )
-    .bind(new_id())
+    .bind(&id)
     .bind(input.title)
     .bind(input.description.unwrap_or_default())
     .bind(input.success_criteria)
@@ -85,7 +86,7 @@ pub async fn add_goal(connection: &mut SqliteConnection, input: GoalAddInput<'_>
     .bind(now)
     .execute(&mut *connection)
     .await?;
-    Ok(())
+    Ok(id)
 }
 
 pub async fn list(connection: &mut SqliteConnection) -> Result<Vec<Goal>, AppError> {

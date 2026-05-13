@@ -48,7 +48,7 @@ async fn handle_goals(connection: &mut SqliteConnection, command: ItemCommand) -
             let success_criteria = args
                 .success_criteria
                 .ok_or_else(|| AppError::InvalidInput("success_criteria is required".to_string()))?;
-            add_goal(
+            let id = add_goal(
                 connection,
                 GoalAddInput {
                     title: &args.title,
@@ -63,6 +63,7 @@ async fn handle_goals(connection: &mut SqliteConnection, command: ItemCommand) -
                 },
             )
             .await?;
+            println!("Created goal {id}");
             Ok(true)
         }
         ItemAction::Update(args) => {
@@ -84,14 +85,17 @@ async fn handle_goals(connection: &mut SqliteConnection, command: ItemCommand) -
                 },
             )
             .await?;
+            println!("Updated goal {}", args.id);
             Ok(true)
         }
         ItemAction::Complete(args) => {
             complete_goal(connection, &args.id).await?;
+            println!("Completed goal {}", args.id);
             Ok(true)
         }
         ItemAction::Delete(args) => {
             delete_goal(connection, &args.id).await?;
+            println!("Deleted goal {}", args.id);
             Ok(true)
         }
         ItemAction::List => {
@@ -126,7 +130,7 @@ async fn handle_milestones(connection: &mut SqliteConnection, command: ItemComma
             let success_criteria = args
                 .success_criteria
                 .ok_or_else(|| AppError::InvalidInput("success_criteria is required".to_string()))?;
-            add_milestone(
+            let id = add_milestone(
                 connection,
                 MilestoneAddInput {
                     goal_id: &args.goal_id,
@@ -142,6 +146,7 @@ async fn handle_milestones(connection: &mut SqliteConnection, command: ItemComma
                 },
             )
             .await?;
+            println!("Created milestone {id}");
             Ok(true)
         }
         ItemActionWithGoal::Update(args) => {
@@ -161,14 +166,17 @@ async fn handle_milestones(connection: &mut SqliteConnection, command: ItemComma
                 },
             )
             .await?;
+            println!("Updated milestone {}", args.id);
             Ok(true)
         }
         ItemActionWithGoal::Complete(args) => {
             complete_milestone(connection, &args.id).await?;
+            println!("Completed milestone {}", args.id);
             Ok(true)
         }
         ItemActionWithGoal::Delete(args) => {
             delete_milestone(connection, &args.id).await?;
+            println!("Deleted milestone {}", args.id);
             Ok(true)
         }
         ItemActionWithGoal::List => {
@@ -204,7 +212,7 @@ async fn handle_actions(connection: &mut SqliteConnection, command: ActionComman
             let success_criteria = args
                 .success_criteria
                 .ok_or_else(|| AppError::InvalidInput("success_criteria is required".to_string()))?;
-            add_action(
+            let id = add_action(
                 connection,
                 ActionAddInput {
                     goal_id: &args.goal_id,
@@ -221,6 +229,7 @@ async fn handle_actions(connection: &mut SqliteConnection, command: ActionComman
                 },
             )
             .await?;
+            println!("Created action {id}");
             Ok(true)
         }
         ActionSubcommand::Update(args) => {
@@ -240,14 +249,17 @@ async fn handle_actions(connection: &mut SqliteConnection, command: ActionComman
                 },
             )
             .await?;
+            println!("Updated action {}", args.id);
             Ok(true)
         }
         ActionSubcommand::Complete(args) => {
             complete_action(connection, &args.id).await?;
+            println!("Completed action {}", args.id);
             Ok(true)
         }
         ActionSubcommand::Delete(args) => {
             delete_action(connection, &args.id).await?;
+            println!("Deleted action {}", args.id);
             Ok(true)
         }
         ActionSubcommand::List => {
@@ -281,7 +293,7 @@ async fn handle_actions(connection: &mut SqliteConnection, command: ActionComman
 async fn handle_burns(connection: &mut SqliteConnection, command: ItemCommand) -> Result<bool, AppError> {
     match command.action {
         ItemAction::Add(args) => {
-            add_burn(
+            let id = add_burn(
                 connection,
                 BurnAddInput {
                     title: &args.title,
@@ -296,6 +308,7 @@ async fn handle_burns(connection: &mut SqliteConnection, command: ItemCommand) -
                 },
             )
             .await?;
+            println!("Created burn {id}");
             Ok(true)
         }
         ItemAction::Update(args) => {
@@ -310,19 +323,22 @@ async fn handle_burns(connection: &mut SqliteConnection, command: ItemCommand) -
                     target_value: args.target_value,
                     target_units: args.target_units,
                     status: args.status,
-                    notes: args.notes,
                     priority: args.priority,
+                    notes: args.notes,
                 },
             )
             .await?;
+            println!("Updated burn {}", args.id);
             Ok(true)
         }
         ItemAction::Complete(args) => {
             complete_burn(connection, &args.id).await?;
+            println!("Completed burn {}", args.id);
             Ok(true)
         }
         ItemAction::Delete(args) => {
             delete_burn(connection, &args.id).await?;
+            println!("Deleted burn {}", args.id);
             Ok(true)
         }
         ItemAction::List => {
@@ -353,7 +369,7 @@ async fn handle_burns(connection: &mut SqliteConnection, command: ItemCommand) -
 async fn handle_ideas(connection: &mut SqliteConnection, command: IdeaCommand) -> Result<bool, AppError> {
     match command.action {
         IdeaAction::Add(args) => {
-            add_idea(
+            let id = add_idea(
                 connection,
                 IdeaAddInput {
                     title: &args.title,
@@ -363,6 +379,7 @@ async fn handle_ideas(connection: &mut SqliteConnection, command: IdeaCommand) -
                 },
             )
             .await?;
+            println!("Created idea {id}");
             Ok(true)
         }
         IdeaAction::Update(args) => {
@@ -377,14 +394,17 @@ async fn handle_ideas(connection: &mut SqliteConnection, command: IdeaCommand) -
                 },
             )
             .await?;
+            println!("Updated idea {}", args.id);
             Ok(true)
         }
         IdeaAction::Archive(args) => {
             archive_idea(connection, &args.id).await?;
+            println!("Archived idea {}", args.id);
             Ok(true)
         }
         IdeaAction::Delete(args) => {
             delete_idea(connection, &args.id).await?;
+            println!("Deleted idea {}", args.id);
             Ok(true)
         }
         IdeaAction::List => {
@@ -410,10 +430,12 @@ async fn handle_settings(connection: &mut SqliteConnection, command: SettingsCom
     match command.action {
         SettingsAction::Set(args) => {
             set_setting(connection, &args.key, &args.value, &args.value_type).await?;
+            println!("Set setting {}", args.key);
             Ok(true)
         }
         SettingsAction::Delete(args) => {
             delete_setting(connection, &args.key).await?;
+            println!("Deleted setting {}", args.key);
             Ok(true)
         }
         SettingsAction::List => {
@@ -427,6 +449,7 @@ async fn handle_memory(connection: &mut SqliteConnection, command: MemoryCommand
     match command.action {
         MemoryAction::Store(args) => {
             store(connection, &args.key, &args.content, &args.tags).await?;
+            println!("Stored memory {}", args.key);
             Ok(true)
         }
         MemoryAction::Recall(args) => {
@@ -452,6 +475,7 @@ async fn handle_memory(connection: &mut SqliteConnection, command: MemoryCommand
         }
         MemoryAction::Delete(args) => {
             delete_memory(connection, &args.key).await?;
+            println!("Deleted memory {}", args.key);
             Ok(true)
         }
     }

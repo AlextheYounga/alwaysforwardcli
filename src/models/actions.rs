@@ -60,7 +60,7 @@ pub struct ActionUpdateInput<'a> {
     pub notes: Option<String>,
 }
 
-pub async fn add_action(connection: &mut SqliteConnection, input: ActionAddInput<'_>) -> Result<(), AppError> {
+pub async fn add_action(connection: &mut SqliteConnection, input: ActionAddInput<'_>) -> Result<String, AppError> {
     ensure_goal_exists(connection, input.goal_id).await?;
     if let Some(milestone) = input.milestone_id {
         ensure_milestone_exists(connection, milestone).await?;
@@ -69,12 +69,13 @@ pub async fn add_action(connection: &mut SqliteConnection, input: ActionAddInput
     validate_due_range(due_date, 1, 3, "action due date must be within 1..=3 days")?;
     let priority = normalize_priority(input.priority)?;
     let status = input.status.unwrap_or_else(|| "BACKLOG".to_string());
+    let id = new_id();
     let now = timestamp();
     sqlx::query(
         "INSERT INTO actions (id,goal_id,milestone_id,title,description,success_criteria,due_date,completed_date,target_value,target_units,status,priority,notes,created_at,updated_at)
          VALUES (?1,?2,?3,?4,?5,?6,?7,NULL,?8,?9,?10,?11,?12,?13,?13)",
     )
-    .bind(new_id())
+    .bind(&id)
     .bind(input.goal_id)
     .bind(input.milestone_id)
     .bind(input.title)
@@ -89,7 +90,7 @@ pub async fn add_action(connection: &mut SqliteConnection, input: ActionAddInput
     .bind(now)
     .execute(&mut *connection)
     .await?;
-    Ok(())
+    Ok(id)
 }
 
 pub async fn list(connection: &mut SqliteConnection) -> Result<Vec<Action>, AppError> {

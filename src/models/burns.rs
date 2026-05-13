@@ -53,17 +53,18 @@ pub struct BurnAddInput<'a> {
     pub priority: Option<String>,
 }
 
-pub async fn add_burn(connection: &mut SqliteConnection, input: BurnAddInput<'_>) -> Result<(), AppError> {
+pub async fn add_burn(connection: &mut SqliteConnection, input: BurnAddInput<'_>) -> Result<String, AppError> {
     let due_date = date_or_default(input.due, 1)?;
     validate_due_range(due_date, 0, 3, "burn due date must be within 0..=3 days")?;
     let priority = normalize_priority(input.priority)?;
     let status = input.status.unwrap_or_else(|| "BACKLOG".to_string());
+    let id = new_id();
     let now = timestamp();
     sqlx::query(
         "INSERT INTO burns (id,title,description,success_criteria,due_date,completed_date,target_value,target_units,status,priority,notes,created_at,updated_at)
          VALUES (?1,?2,?3,?4,?5,NULL,?6,?7,?8,?9,?10,?11,?11)",
     )
-    .bind(new_id())
+    .bind(&id)
     .bind(input.title)
     .bind(input.description.unwrap_or_default())
     .bind(input.success_criteria)
@@ -76,7 +77,7 @@ pub async fn add_burn(connection: &mut SqliteConnection, input: BurnAddInput<'_>
     .bind(now)
     .execute(&mut *connection)
     .await?;
-    Ok(())
+    Ok(id)
 }
 
 pub async fn list(connection: &mut SqliteConnection) -> Result<Vec<Burn>, AppError> {
