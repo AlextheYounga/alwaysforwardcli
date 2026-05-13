@@ -37,8 +37,13 @@ pub struct ActionAddInput<'a> {
     pub goal_id: &'a str,
     pub milestone_id: Option<&'a str>,
     pub title: &'a str,
-    pub success_criteria: &'a str,
+    pub description: Option<String>,
+    pub success_criteria: String,
     pub due: Option<String>,
+    pub target_value: Option<f64>,
+    pub target_units: Option<String>,
+    pub status: Option<String>,
+    pub notes: Option<String>,
     pub priority: Option<String>,
 }
 
@@ -63,18 +68,24 @@ pub async fn add_action(connection: &mut SqliteConnection, input: ActionAddInput
     let due_date = date_or_default(input.due, 3)?;
     validate_due_range(due_date, 1, 3, "action due date must be within 1..=3 days")?;
     let priority = normalize_priority(input.priority)?;
+    let status = input.status.unwrap_or_else(|| "BACKLOG".to_string());
     let now = timestamp();
     sqlx::query(
         "INSERT INTO actions (id,goal_id,milestone_id,title,description,success_criteria,due_date,completed_date,target_value,target_units,status,priority,notes,created_at,updated_at)
-         VALUES (?1,?2,?3,?4,'',?5,?6,NULL,NULL,NULL,'BACKLOG',?7,'',?8,?8)",
+         VALUES (?1,?2,?3,?4,?5,?6,?7,NULL,?8,?9,?10,?11,?12,?13,?13)",
     )
     .bind(new_id())
     .bind(input.goal_id)
     .bind(input.milestone_id)
     .bind(input.title)
+    .bind(input.description.unwrap_or_default())
     .bind(input.success_criteria)
     .bind(due_date.to_string())
+    .bind(input.target_value)
+    .bind(input.target_units)
+    .bind(status)
     .bind(priority)
+    .bind(input.notes.unwrap_or_default())
     .bind(now)
     .execute(&mut *connection)
     .await?;

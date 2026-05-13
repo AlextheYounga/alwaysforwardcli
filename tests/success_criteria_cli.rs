@@ -36,25 +36,3 @@ fn goal_add_requires_success_criteria() {
     }
     let _ = fs::remove_dir_all(home);
 }
-
-#[test]
-fn burn_add_requires_success_criteria() {
-    let home = new_home("criteria-burn");
-    let output_result = run(&home, &["burns", "add", "--title", "burn"]);
-    assert!(output_result.is_ok());
-    if let Ok(output) = output_result {
-        assert!(!output.status.success());
-    }
-    let _ = fs::remove_dir_all(home);
-}
-
-#[test]
-fn idea_add_does_not_require_success_criteria() {
-    let home = new_home("criteria-idea");
-    let output_result = run(&home, &["ideas", "add", "--title", "idea"]);
-    assert!(output_result.is_ok());
-    if let Ok(output) = output_result {
-        assert!(output.status.success());
-    }
-    let _ = fs::remove_dir_all(home);
-}

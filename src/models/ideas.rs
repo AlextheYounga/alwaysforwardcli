@@ -26,14 +26,24 @@ pub struct IdeaUpdateInput<'a> {
     pub notes: Option<String>,
 }
 
-pub async fn add_idea(connection: &mut SqliteConnection, title: &str) -> Result<(), AppError> {
+pub struct IdeaAddInput<'a> {
+    pub title: &'a str,
+    pub description: Option<String>,
+    pub status: Option<String>,
+    pub notes: Option<String>,
+}
+
+pub async fn add_idea(connection: &mut SqliteConnection, input: IdeaAddInput<'_>) -> Result<(), AppError> {
     let now = timestamp();
     sqlx::query(
         "INSERT INTO ideas (id,title,description,status,notes,created_at,updated_at)
-         VALUES (?1,?2,'','ACTIVE','',?3,?3)",
+         VALUES (?1,?2,?3,?4,?5,?6,?6)",
     )
     .bind(new_id())
-    .bind(title)
+    .bind(input.title)
+    .bind(input.description.unwrap_or_default())
+    .bind(input.status.unwrap_or_else(|| "ACTIVE".to_string()))
+    .bind(input.notes.unwrap_or_default())
     .bind(now)
     .execute(&mut *connection)
     .await?;

@@ -43,8 +43,13 @@ pub struct BurnUpdateInput<'a> {
 
 pub struct BurnAddInput<'a> {
     pub title: &'a str,
-    pub success_criteria: &'a str,
+    pub description: Option<String>,
+    pub success_criteria: Option<String>,
     pub due: Option<String>,
+    pub target_value: Option<f64>,
+    pub target_units: Option<String>,
+    pub status: Option<String>,
+    pub notes: Option<String>,
     pub priority: Option<String>,
 }
 
@@ -52,16 +57,22 @@ pub async fn add_burn(connection: &mut SqliteConnection, input: BurnAddInput<'_>
     let due_date = date_or_default(input.due, 1)?;
     validate_due_range(due_date, 0, 3, "burn due date must be within 0..=3 days")?;
     let priority = normalize_priority(input.priority)?;
+    let status = input.status.unwrap_or_else(|| "BACKLOG".to_string());
     let now = timestamp();
     sqlx::query(
         "INSERT INTO burns (id,title,description,success_criteria,due_date,completed_date,target_value,target_units,status,priority,notes,created_at,updated_at)
-         VALUES (?1,?2,'',?3,?4,NULL,NULL,NULL,'BACKLOG',?5,'',?6,?6)",
+         VALUES (?1,?2,?3,?4,?5,NULL,?6,?7,?8,?9,?10,?11,?11)",
     )
     .bind(new_id())
     .bind(input.title)
+    .bind(input.description.unwrap_or_default())
     .bind(input.success_criteria)
     .bind(due_date.to_string())
+    .bind(input.target_value)
+    .bind(input.target_units)
+    .bind(status)
     .bind(priority)
+    .bind(input.notes.unwrap_or_default())
     .bind(now)
     .execute(&mut *connection)
     .await?;

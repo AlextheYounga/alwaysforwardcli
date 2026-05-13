@@ -117,9 +117,19 @@ pub struct ItemAddArgs {
     #[arg(long)]
     pub title: String,
     #[arg(long)]
-    pub success_criteria: String,
+    pub description: Option<String>,
+    #[arg(long)]
+    pub success_criteria: Option<String>,
     #[arg(long)]
     pub due: Option<String>,
+    #[arg(long)]
+    pub target_value: Option<f64>,
+    #[arg(long)]
+    pub target_units: Option<String>,
+    #[arg(long)]
+    pub status: Option<String>,
+    #[arg(long)]
+    pub notes: Option<String>,
     #[arg(long)]
     pub priority: Option<String>,
 }
@@ -131,9 +141,19 @@ pub struct ItemAddWithGoalArgs {
     #[arg(long)]
     pub title: String,
     #[arg(long)]
-    pub success_criteria: String,
+    pub description: Option<String>,
+    #[arg(long)]
+    pub success_criteria: Option<String>,
     #[arg(long)]
     pub due: Option<String>,
+    #[arg(long)]
+    pub target_value: Option<f64>,
+    #[arg(long)]
+    pub target_units: Option<String>,
+    #[arg(long)]
+    pub status: Option<String>,
+    #[arg(long)]
+    pub notes: Option<String>,
     #[arg(long)]
     pub priority: Option<String>,
 }
@@ -147,9 +167,19 @@ pub struct ActionAddArgs {
     #[arg(long)]
     pub title: String,
     #[arg(long)]
-    pub success_criteria: String,
+    pub description: Option<String>,
+    #[arg(long)]
+    pub success_criteria: Option<String>,
     #[arg(long)]
     pub due: Option<String>,
+    #[arg(long)]
+    pub target_value: Option<f64>,
+    #[arg(long)]
+    pub target_units: Option<String>,
+    #[arg(long)]
+    pub status: Option<String>,
+    #[arg(long)]
+    pub notes: Option<String>,
     #[arg(long)]
     pub priority: Option<String>,
 }
@@ -182,6 +212,12 @@ pub struct ItemUpdateArgs {
 pub struct IdeaAddArgs {
     #[arg(long)]
     pub title: String,
+    #[arg(long)]
+    pub description: Option<String>,
+    #[arg(long)]
+    pub status: Option<String>,
+    #[arg(long)]
+    pub notes: Option<String>,
 }
 
 #[derive(Args)]

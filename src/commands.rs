@@ -14,7 +14,7 @@ use crate::models::goals::{
     GoalAddInput, GoalUpdateInput, add_goal, complete_goal, delete_goal, get_goal, list as list_goals, update_goal,
 };
 use crate::models::ideas::{
-    IdeaUpdateInput, add_idea, archive_idea, delete_idea, get_idea, list as list_ideas, update_idea,
+    IdeaAddInput, IdeaUpdateInput, add_idea, archive_idea, delete_idea, get_idea, list as list_ideas, update_idea,
 };
 use crate::models::memory::{delete as delete_memory, get as get_memory, list as list_memories, recall, store};
 use crate::models::milestones::{
@@ -45,12 +45,20 @@ pub async fn handle_command(connection: &mut SqliteConnection, command: Command)
 async fn handle_goals(connection: &mut SqliteConnection, command: ItemCommand) -> Result<bool, AppError> {
     match command.action {
         ItemAction::Add(args) => {
+            let success_criteria = args
+                .success_criteria
+                .ok_or_else(|| AppError::InvalidInput("success_criteria is required".to_string()))?;
             add_goal(
                 connection,
                 GoalAddInput {
                     title: &args.title,
-                    success_criteria: &args.success_criteria,
+                    description: args.description,
+                    success_criteria,
                     due: args.due,
+                    target_value: args.target_value,
+                    target_units: args.target_units,
+                    status: args.status,
+                    notes: args.notes,
                     priority: args.priority,
                 },
             )
@@ -115,13 +123,21 @@ async fn handle_goals(connection: &mut SqliteConnection, command: ItemCommand) -
 async fn handle_milestones(connection: &mut SqliteConnection, command: ItemCommandWithGoal) -> Result<bool, AppError> {
     match command.action {
         ItemActionWithGoal::Add(args) => {
+            let success_criteria = args
+                .success_criteria
+                .ok_or_else(|| AppError::InvalidInput("success_criteria is required".to_string()))?;
             add_milestone(
                 connection,
                 MilestoneAddInput {
                     goal_id: &args.goal_id,
                     title: &args.title,
-                    success_criteria: &args.success_criteria,
+                    description: args.description,
+                    success_criteria,
                     due: args.due,
+                    target_value: args.target_value,
+                    target_units: args.target_units,
+                    status: args.status,
+                    notes: args.notes,
                     priority: args.priority,
                 },
             )
@@ -185,14 +201,22 @@ async fn handle_milestones(connection: &mut SqliteConnection, command: ItemComma
 async fn handle_actions(connection: &mut SqliteConnection, command: ActionCommand) -> Result<bool, AppError> {
     match command.action {
         ActionSubcommand::Add(args) => {
+            let success_criteria = args
+                .success_criteria
+                .ok_or_else(|| AppError::InvalidInput("success_criteria is required".to_string()))?;
             add_action(
                 connection,
                 ActionAddInput {
                     goal_id: &args.goal_id,
                     milestone_id: args.milestone_id.as_deref(),
                     title: &args.title,
-                    success_criteria: &args.success_criteria,
+                    description: args.description,
+                    success_criteria,
                     due: args.due,
+                    target_value: args.target_value,
+                    target_units: args.target_units,
+                    status: args.status,
+                    notes: args.notes,
                     priority: args.priority,
                 },
             )
@@ -261,8 +285,13 @@ async fn handle_burns(connection: &mut SqliteConnection, command: ItemCommand) -
                 connection,
                 BurnAddInput {
                     title: &args.title,
-                    success_criteria: &args.success_criteria,
+                    description: args.description,
+                    success_criteria: args.success_criteria,
                     due: args.due,
+                    target_value: args.target_value,
+                    target_units: args.target_units,
+                    status: args.status,
+                    notes: args.notes,
                     priority: args.priority,
                 },
             )
@@ -324,7 +353,16 @@ async fn handle_burns(connection: &mut SqliteConnection, command: ItemCommand) -
 async fn handle_ideas(connection: &mut SqliteConnection, command: IdeaCommand) -> Result<bool, AppError> {
     match command.action {
         IdeaAction::Add(args) => {
-            add_idea(connection, &args.title).await?;
+            add_idea(
+                connection,
+                IdeaAddInput {
+                    title: &args.title,
+                    description: args.description,
+                    status: args.status,
+                    notes: args.notes,
+                },
+            )
+            .await?;
             Ok(true)
         }
         IdeaAction::Update(args) => {
