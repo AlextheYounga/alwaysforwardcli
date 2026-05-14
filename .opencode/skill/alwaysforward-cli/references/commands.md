@@ -7,7 +7,7 @@ In development: `cargo run -- <args>`.
 
 - `add` commands do not accept positional titles. Always pass `--title "..."`.
 - For `goals`, `milestones`, `actions`, and `burns`, `--success-criteria` is required.
-- `ideas add` requires `--title` only.
+- `ideas add` accepts `--title`, `--description`, `--status`, and `--notes`.
 - `--description` is optional context and does not replace success criteria.
 - Priorities are uppercase only: `LOW`, `MEDIUM`, `HIGH`.
 - If your title contains `$`, quote safely with single quotes (`'...'`) or escape (`\$`) to avoid shell expansion.
@@ -43,6 +43,16 @@ alwaysforward goals add \
 | `sync-worker` | (runs background sync) |
 
 ## Add Commands
+
+### Core add flags
+
+| Group | Required | Optional |
+|-------|----------|----------|
+| `goals` | `--title`, `--success-criteria` | `--description`, `--due`, `--target-value`, `--target-units`, `--status`, `--notes`, `--priority` |
+| `milestones` | `--goal-id`, `--title`, `--success-criteria` | `--description`, `--due`, `--target-value`, `--target-units`, `--status`, `--notes`, `--priority` |
+| `actions` | `--goal-id`, `--title`, `--success-criteria` | `--milestone-id`, `--description`, `--due`, `--target-value`, `--target-units`, `--status`, `--notes`, `--priority` |
+| `burns` | `--title` | `--description`, `--success-criteria`, `--due`, `--target-value`, `--target-units`, `--status`, `--notes`, `--priority` |
+| `ideas` | `--title` | `--description`, `--status`, `--notes` |
 
 ```bash
 # Goal
@@ -92,6 +102,16 @@ alwaysforward memory delete --key "user.preferences.editor"
 ```
 
 ## Update Commands
+
+### Core update flags
+
+| Group | Required | Optional |
+|-------|----------|----------|
+| `goals` | `--id` | `--title`, `--description`, `--success-criteria`, `--target-value`, `--target-units`, `--status`, `--notes`, `--priority` |
+| `milestones` | `--id` | `--title`, `--description`, `--success-criteria`, `--due`, `--target-value`, `--target-units`, `--status`, `--notes`, `--priority` |
+| `actions` | `--id` | `--title`, `--description`, `--success-criteria`, `--due`, `--target-value`, `--target-units`, `--status`, `--notes`, `--priority` |
+| `burns` | `--id` | `--title`, `--description`, `--success-criteria`, `--due`, `--target-value`, `--target-units`, `--status`, `--notes`, `--priority` |
+| `ideas` | `--id` | `--title`, `--description`, `--status`, `--notes` |
 
 ```bash
 alwaysforward goals update --id <ID> --priority HIGH
