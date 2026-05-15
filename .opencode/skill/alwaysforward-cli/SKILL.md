@@ -31,7 +31,7 @@ alwaysforward init
 2. Extract the first column as `id` for follow-up actions.
 3. Run add/update/complete/delete command.
 4. Re-run `list` to verify state.
-5. If mutation happened, expect background sync worker spawn.
+5. If mutation happened and cross-machine sync is desired, run `alwaysforward push`.
 
 ## Sync and Conflict Handling
 

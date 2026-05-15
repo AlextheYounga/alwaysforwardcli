@@ -109,6 +109,7 @@ pub enum TimeblockAction {
     Add(TimeblockAddArgs),
     Update(TimeblockUpdateArgs),
     Delete(CompleteArgs),
+    List(TimeblockShowArgs),
     Show(TimeblockShowArgs),
 }
 

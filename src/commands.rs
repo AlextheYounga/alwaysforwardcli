@@ -24,8 +24,8 @@ use crate::models::milestones::{
 };
 use crate::models::settings::{delete_setting, list as list_settings, set_setting};
 use crate::models::timeblocks::{
-    TimeblockAddInput, TimeblockUpdateInput, add_timeblock, current_time, delete_timeblock, list_by_date, parse_date,
-    render_day_schedule, today_date, update_timeblock,
+    TimeblockAddInput, TimeblockUpdateInput, add_timeblock, current_time, delete_timeblock, list_by_date,
+    list_rows_by_date, parse_date, render_day_schedule, today_date, update_timeblock,
 };
 use colored::Colorize;
 use sqlx::SqliteConnection;
@@ -47,6 +47,7 @@ pub async fn handle_command(connection: &mut SqliteConnection, command: Command)
     }
 }
 
+#[expect(clippy::too_many_lines, reason = "single dispatch function keeps command behavior explicit")]
 async fn handle_timeblocks(connection: &mut SqliteConnection, command: TimeblockCommand) -> Result<bool, AppError> {
     match command.action {
         TimeblockAction::Add(args) => {
@@ -94,6 +95,12 @@ async fn handle_timeblocks(connection: &mut SqliteConnection, command: Timeblock
             delete_timeblock(connection, &args.id).await?;
             println!("Deleted timeblock {}", args.id);
             Ok(true)
+        }
+        TimeblockAction::List(args) => {
+            let date = if let Some(value) = args.date { parse_date(&value)? } else { today_date() };
+            let rows = list_rows_by_date(connection, date).await?;
+            print_table_or_empty(rows, "No timeblocks found.");
+            Ok(false)
         }
         TimeblockAction::Show(args) => {
             let date = if let Some(value) = args.date { parse_date(&value)? } else { today_date() };

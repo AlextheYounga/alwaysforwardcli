@@ -134,6 +134,95 @@ fn timeblocks_show_defaults_to_current_day() {
 }
 
 #[test]
+fn timeblocks_list_defaults_to_current_day() {
+    let home = new_home("timeblocks-list-default-date");
+    let today = Local::now().date_naive().format("%Y-%m-%d").to_string();
+    let _ = run(
+        &home,
+        &[
+            "timeblocks",
+            "add",
+            "--title",
+            "List me",
+            "--date",
+            &today,
+            "--start-time",
+            "14:00",
+            "--end-time",
+            "14:30",
+            "--entity-type",
+            "GOAL",
+            "--entity-id",
+            "01HCCCCCCCCCCCCCCCCCCCCCCCCC",
+        ],
+    );
+
+    let list = run(&home, &["timeblocks", "list"]);
+    assert!(list.status.success(), "{}", String::from_utf8_lossy(&list.stderr));
+    let stdout = String::from_utf8_lossy(&list.stdout);
+    assert!(stdout.contains("List me"), "{stdout}");
+    assert!(stdout.contains(&today), "{stdout}");
+
+    let _ = fs::remove_dir_all(home);
+}
+
+#[test]
+fn timeblocks_list_honors_date_filter() {
+    let home = new_home("timeblocks-list-date-filter");
+    let today = Local::now().date_naive();
+    let tomorrow = today + chrono::Duration::days(1);
+    let today_text = today.format("%Y-%m-%d").to_string();
+    let tomorrow_text = tomorrow.format("%Y-%m-%d").to_string();
+
+    let _ = run(
+        &home,
+        &[
+            "timeblocks",
+            "add",
+            "--title",
+            "Today block",
+            "--date",
+            &today_text,
+            "--start-time",
+            "10:00",
+            "--end-time",
+            "10:30",
+            "--entity-type",
+            "ACTION",
+            "--entity-id",
+            "01HDDDDDDDDDDDDDDDDDDDDDDDDD",
+        ],
+    );
+    let _ = run(
+        &home,
+        &[
+            "timeblocks",
+            "add",
+            "--title",
+            "Tomorrow block",
+            "--date",
+            &tomorrow_text,
+            "--start-time",
+            "11:00",
+            "--end-time",
+            "11:30",
+            "--entity-type",
+            "IDEA",
+            "--entity-id",
+            "01HEEEEEEEEEEEEEEEEEEEEEEEEE",
+        ],
+    );
+
+    let list = run(&home, &["timeblocks", "list", "--date", &tomorrow_text]);
+    assert!(list.status.success(), "{}", String::from_utf8_lossy(&list.stderr));
+    let stdout = String::from_utf8_lossy(&list.stdout);
+    assert!(stdout.contains("Tomorrow block"), "{stdout}");
+    assert!(!stdout.contains("Today block"), "{stdout}");
+
+    let _ = fs::remove_dir_all(home);
+}
+
+#[test]
 fn timeblocks_reject_invalid_entity_type() {
     let home = new_home("timeblocks-entity-type");
     let today = Local::now().date_naive().format("%Y-%m-%d").to_string();

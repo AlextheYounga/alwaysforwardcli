@@ -187,10 +187,8 @@ fn mutating_commands_do_not_auto_sync_without_manual_push() {
     let init_output = run(&home, &["init"]);
     assert!(init_output.status.success());
 
-    let add_goal_output = run(
-        &home,
-        &["goals", "add", "--title", "Manual sync", "--success-criteria", "Works without background worker"],
-    );
+    let add_goal_output =
+        run(&home, &["goals", "add", "--title", "Manual sync", "--success-criteria", "Works with manual push/pull"]);
     assert!(add_goal_output.status.success());
 
     assert!(!home.join("db.json").exists());

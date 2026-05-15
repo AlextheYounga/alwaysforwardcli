@@ -179,13 +179,18 @@ Override the default location:
 export ALWAYSFORWARD_HOME=/custom/path
 ```
 
-### Automatic Sync
+### Manual Sync
 
-Every mutating command triggers a background sync that:
-1. Exports database to `db.json`
-2. Commits changes to git
-3. Pulls with rebase
-4. Pushes to remote
+Sync runs only when you call it explicitly:
+
+1. `alwaysforward push`
+   - Exports database to `db.json`
+   - Commits changes when snapshot changed
+   - Pushes to remote when upstream tracking exists
+2. `alwaysforward pull`
+   - Pulls with rebase
+   - Imports `db.json` into SQLite
+   - Rewrites `db.json` from merged DB state
 
 If a sync conflict occurs, you'll see:
 ```

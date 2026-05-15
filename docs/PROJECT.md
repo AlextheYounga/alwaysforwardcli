@@ -60,7 +60,7 @@ A full-screen TUI (`ratatui`) is planned as a second interface. All data lives i
 
 ```alwaysforward/
 ├── alwaysforward.db # sqlite database
-├── db.json # JSON-export of sqlite database, handled by sync worker, git-backed
+├── db.json # JSON-export of sqlite database, managed via manual push/pull, git-backed
 ├── .git # git repo tracking db.json and .gitignore
 ├── .gitignore
 
@@ -85,21 +85,13 @@ __trash__
 ```
 
 ### Data Syncing
-- Sync is designed to feel instantaneous and completely non-blocking.
-- Every CLI command that mutates the database triggers a background sync.
-- The main process immediately spawns a detached child process (via std::process::Command::spawn) and returns control to the user.
-- The child never attaches to the terminal (stdout and stderr are null).
-- The worker performs the following steps:
-  1. Exports the SQLite database to db.json (atomic rename).
-  2. Runs git status --porcelain.
-  3. If the working tree is dirty, run the `git2` equivalent commands:
-     - git add db.json
-      - git commit --no-verify -m "bot: automated sync"
-     - git pull --rebase
-     - git push
-  4. On rebase conflict: writes db.json.conflict-<ulid> and exits. The CLI surfaces the message “Sync conflict detected – manual merge required” on the next invocation. The application never resolves conflicts automatically.
-- No file locks, no queue file, and no dedicated sync log are used. The decision to perform git work is driven solely by git status after the export.
-- The child process continues independently after the parent CLI exits and cleans up on its own.
+- Sync is manual and explicit, using top-level commands:
+  - `alwaysforward push`
+  - `alwaysforward pull`
+- `push` exports SQLite to `db.json` (atomic rename), stages `db.json`, commits when changed, and pushes when the branch has an upstream.
+- `pull` runs `git pull --rebase`, imports `db.json` into SQLite, and regenerates `db.json` from the merged database state.
+- On rebase conflict during pull, the app writes `db.json.conflict-<ulid>` and exits pull flow. The CLI surfaces “Sync conflict detected – manual merge required” on the next invocation.
+- The application never resolves merge conflicts automatically.
 
 
 ### Database

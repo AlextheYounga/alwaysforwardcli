@@ -3,6 +3,7 @@ use crate::models::common::{new_id, timestamp};
 use chrono::{Local, NaiveDate, NaiveTime, Timelike};
 use sqlx::SqliteConnection;
 use std::fmt::Write;
+use tabled::Tabled;
 
 const ENTITY_TYPES: [&str; 5] = ["GOAL", "MILESTONE", "ACTION", "BURN", "IDEA"];
 
@@ -16,6 +17,32 @@ pub struct Timeblock {
     pub entity_id: String,
     pub is_billable: bool,
     pub billable_rate: Option<f64>,
+}
+
+#[derive(Debug, sqlx::FromRow, Tabled)]
+pub struct TimeblockListRow {
+    pub id: String,
+    pub title: String,
+    pub date: String,
+    pub start_time: String,
+    pub end_time: String,
+    pub entity_type: String,
+    pub entity_id: String,
+    pub is_billable: bool,
+    pub billable_rate: String,
+}
+
+#[derive(Debug, sqlx::FromRow)]
+struct TimeblockListRowRaw {
+    id: String,
+    title: String,
+    date: String,
+    start_time: String,
+    end_time: String,
+    entity_type: String,
+    entity_id: String,
+    is_billable: bool,
+    billable_rate: Option<f64>,
 }
 
 pub struct TimeblockAddInput<'a> {
@@ -143,6 +170,35 @@ pub async fn list_by_date(connection: &mut SqliteConnection, date: NaiveDate) ->
     .fetch_all(&mut *connection)
     .await?;
     Ok(rows)
+}
+
+pub async fn list_rows_by_date(
+    connection: &mut SqliteConnection,
+    date: NaiveDate,
+) -> Result<Vec<TimeblockListRow>, AppError> {
+    let rows = sqlx::query_as::<_, TimeblockListRowRaw>(
+        "SELECT id,title,date,start_time,end_time,entity_type,entity_id,is_billable,billable_rate
+         FROM timeblocks
+         WHERE date=?1
+         ORDER BY start_time ASC, created_at ASC",
+    )
+    .bind(date.format("%Y-%m-%d").to_string())
+    .fetch_all(&mut *connection)
+    .await?;
+    Ok(rows
+        .into_iter()
+        .map(|row| TimeblockListRow {
+            id: row.id,
+            title: row.title,
+            date: row.date,
+            start_time: row.start_time,
+            end_time: row.end_time,
+            entity_type: row.entity_type,
+            entity_id: row.entity_id,
+            is_billable: row.is_billable,
+            billable_rate: row.billable_rate.map_or_else(String::new, |value| value.to_string()),
+        })
+        .collect())
 }
 
 pub fn render_day_schedule(date: NaiveDate, blocks: &[Timeblock], now: NaiveTime) -> String {
