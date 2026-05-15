@@ -37,6 +37,17 @@ Apply these rules when constructing commands and when explaining failures.
 - **Milestones** require a `goal_id`.
 - **Actions** require a `goal_id`; `milestone_id` is optional.
 - **Burns** and **ideas** are standalone (no parent).
+- **Timeblocks** require `entity_type` + `entity_id` and use polymorphic links.
+- Valid timeblock entity types: `GOAL`, `MILESTONE`, `ACTION`, `BURN`, `IDEA`.
+
+## Timeblock Rules
+
+- Required fields on add: `--title`, `--date`, `--start-time`, `--end-time`, `--entity-type`, `--entity-id`.
+- `date` must be `YYYY-MM-DD`.
+- `start_time` and `end_time` must be `HH:MM`.
+- `end_time` must be strictly after `start_time`.
+- `is_billable` defaults to `false`.
+- `billable_rate` is optional, but requires `is_billable=true`.
 
 ## Statuses
 
@@ -69,3 +80,4 @@ Apply these rules when constructing commands and when explaining failures.
 
 - `add` flows require named flags for fields (for example, `--title`), not positional values.
 - For goals, milestones, actions, and burns, `--success-criteria` is mandatory and `--description` is optional.
+- Timeblock day schedule is rendered via `timeblocks show`; defaults to current day unless `--date` is provided.

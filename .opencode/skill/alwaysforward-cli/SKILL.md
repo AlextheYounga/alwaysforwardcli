@@ -1,6 +1,6 @@
 ---
 name: alwaysforward-cli
-description: Operate the Always Forward goal-setting CLI for planning workflows, rule-compliant item creation, updates, completion, deletion, memory/settings management, and sync troubleshooting. Use when a user asks to manage goals, milestones, actions, burns, ideas, memory, or settings through command-line actions, validate constraints, interpret CLI failures, or repair local data/sync state.
+description: Operate the Always Forward goal-setting CLI for planning workflows, rule-compliant item creation, updates, completion, deletion, timeblock scheduling, memory/settings management, and sync troubleshooting. Use when a user asks to manage goals, milestones, actions, burns, ideas, timeblocks, memory, or settings through command-line actions, validate constraints, interpret CLI failures, or repair local data/sync state.
 ---
 
 # Always Forward CLI Skill
@@ -48,6 +48,9 @@ alwaysforward init
 | `unexpected argument '000 ...'` with dollar amounts | Shell expanded `$...`; use single quotes around title or escape `$` as `\$` |
 | Priority rejected | Use uppercase `LOW`, `MEDIUM`, or `HIGH` |
 | Goals/milestones/actions/burns add rejected despite description | Include required `--success-criteria` |
+| Timeblock rejected for bad relation type | `--entity-type` must be one of `GOAL`, `MILESTONE`, `ACTION`, `BURN`, `IDEA` |
+| Timeblock rejected for bad time range | Ensure `--end-time` is after `--start-time` (`HH:MM`) |
+| Timeblock billable rate rejected | `--billable-rate` requires `--is-billable` |
 | Unknown IDs | Run `list` and map IDs from tab-separated output |
 | Missing layout | Run `alwaysforward init` |
 | Isolated testing | Set `ALWAYSFORWARD_HOME=<path>` |

@@ -38,6 +38,7 @@ alwaysforward goals add \
 | `actions` | `add`, `update`, `complete`, `delete`, `list` |
 | `burns` | `add`, `update`, `complete`, `delete`, `list` |
 | `ideas` | `add`, `update`, `archive`, `delete`, `list` |
+| `timeblocks` | `add`, `update`, `delete`, `show` |
 | `memory` | `store`, `recall`, `get`, `list`, `delete` |
 | `settings` | `set`, `delete`, `list` |
 | `sync-worker` | (runs background sync) |
@@ -53,6 +54,7 @@ alwaysforward goals add \
 | `actions` | `--goal-id`, `--title`, `--success-criteria` | `--milestone-id`, `--description`, `--due`, `--target-value`, `--target-units`, `--status`, `--notes`, `--priority` |
 | `burns` | `--title` | `--description`, `--success-criteria`, `--due`, `--target-value`, `--target-units`, `--status`, `--notes`, `--priority` |
 | `ideas` | `--title` | `--description`, `--status`, `--notes` |
+| `timeblocks` | `--title`, `--date`, `--start-time`, `--end-time`, `--entity-type`, `--entity-id` | `--description`, `--notes`, `--is-billable`, `--billable-rate` |
 
 ```bash
 # Goal
@@ -81,6 +83,17 @@ alwaysforward burns add --title "Inbox zero" --success-criteria "All inboxes at 
 
 # Idea (uncommitted thought)
 alwaysforward ideas add --title "Explore WebAssembly backend"
+
+# Timeblock (polymorphic relation + optional billing)
+alwaysforward timeblocks add \
+  --title "Deep work" \
+  --date 2026-05-15 \
+  --start-time 10:00 \
+  --end-time 11:30 \
+  --entity-type ACTION \
+  --entity-id <ACTION_ID> \
+  --is-billable \
+  --billable-rate 150
 
 # Memory (AI-readable context)
 alwaysforward memory store \
@@ -112,6 +125,7 @@ alwaysforward memory delete --key "user.preferences.editor"
 | `actions` | `--id` | `--title`, `--description`, `--success-criteria`, `--due`, `--target-value`, `--target-units`, `--status`, `--notes`, `--priority` |
 | `burns` | `--id` | `--title`, `--description`, `--success-criteria`, `--due`, `--target-value`, `--target-units`, `--status`, `--notes`, `--priority` |
 | `ideas` | `--id` | `--title`, `--description`, `--status`, `--notes` |
+| `timeblocks` | `--id` | `--title`, `--date`, `--start-time`, `--end-time`, `--entity-type`, `--entity-id`, `--description`, `--notes`, `--is-billable`, `--billable-rate` |
 
 ```bash
 alwaysforward goals update --id <ID> --priority HIGH
@@ -119,6 +133,17 @@ alwaysforward milestones update --id <ID> --priority LOW
 alwaysforward actions update --id <ID> --priority MEDIUM
 alwaysforward burns update --id <ID> --priority HIGH
 alwaysforward ideas update --id <ID> --description "..."
+alwaysforward timeblocks update --id <ID> --end-time 12:00 --is-billable --billable-rate 175
+```
+
+## Timeblock Day Schedule
+
+```bash
+# Show today
+alwaysforward timeblocks show
+
+# Show specific day
+alwaysforward timeblocks show --date 2026-05-15
 ```
 
 ## Status Transitions
@@ -140,6 +165,7 @@ alwaysforward actions list
 alwaysforward burns list
 alwaysforward ideas list
 alwaysforward memory list
+alwaysforward timeblocks show
 ```
 
 ## Delete Commands
@@ -150,5 +176,6 @@ alwaysforward milestones delete --id <ID>
 alwaysforward actions delete --id <ID>
 alwaysforward burns delete --id <ID>
 alwaysforward ideas delete --id <ID>
+alwaysforward timeblocks delete --id <ID>
 alwaysforward memory delete --key <KEY>
 ```

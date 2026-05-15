@@ -2,7 +2,7 @@
 
 ## Description 
 Always Forward is a personal, terminal-first goal and task alignment system.  
-It enforces a strict 3-tier hierarchy (Goals → Milestones → Actions) plus two lightweight supporting lists (Burn List and Ideas). All core work is stored in a local SQLite database that is automatically kept in sync via git.
+It enforces a strict 3-tier hierarchy (Goals → Milestones → Actions) plus lightweight supporting lists (Burn List, Ideas, and Timeblocks). All core work is stored in a local SQLite database that is automatically kept in sync via git.
 
 ## Methodology
 We follow a strict 3-tier alignment system (the “rule of 3s”):
@@ -35,6 +35,13 @@ They intentionally have no `goal_id` or `milestone_id`.
 A simple capture list for future possibilities.  
 Each idea has a title, optional description and target, plus an `ACTIVE`/`ARCHIVED` status.  
 Ideas have no due date and are not linked to Goals.
+
+### Timeblocks
+A daily planning list for scheduled work windows.  
+Each timeblock stores a date, start time, and end time, and can be linked polymorphically to an existing `GOAL`, `MILESTONE`, `ACTION`, `BURN`, or `IDEA` via `entity_type` + `entity_id`.  
+Timeblocks support optional billing metadata with `is_billable` (default `false`) and optional `billable_rate`.
+
+Timeblocks are shown with a vertical day schedule in CLI (`timeblocks show`) including a real-time `NOW` marker.
 
 ## Architecture
 This is a personal, terminal-centric tool. The first implementation is a CLI (using `clap` + `console`).  
@@ -189,5 +196,19 @@ They are purely informational; completion is **always** a manual user action—n
 	value
 	type               # e.g. "string", "bool", "int"
 	properties         # arbitrary JSON for complex settings
+	created_at
+	updated_at
+- `timeblocks`
+	id
+	title
+	date              # YYYY-MM-DD
+	start_time        # HH:MM
+	end_time          # HH:MM (must be after start_time)
+	entity_type       # GOAL | MILESTONE | ACTION | BURN | IDEA
+	entity_id
+	description
+	notes
+	is_billable       # default false
+	billable_rate     # optional numeric hourly rate
 	created_at
 	updated_at
