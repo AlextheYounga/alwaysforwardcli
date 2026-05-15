@@ -17,6 +17,7 @@ pub enum Command {
     Actions(ActionCommand),
     Burns(ItemCommand),
     Ideas(IdeaCommand),
+    Timeblocks(TimeblockCommand),
     Settings(SettingsCommand),
     Memory(MemoryCommand),
 }
@@ -94,6 +95,20 @@ pub struct IdeaCommand {
 pub struct SettingsCommand {
     #[command(subcommand)]
     pub action: SettingsAction,
+}
+
+#[derive(Args)]
+pub struct TimeblockCommand {
+    #[command(subcommand)]
+    pub action: TimeblockAction,
+}
+
+#[derive(Subcommand)]
+pub enum TimeblockAction {
+    Add(TimeblockAddArgs),
+    Update(TimeblockUpdateArgs),
+    Delete(CompleteArgs),
+    Show(TimeblockShowArgs),
 }
 
 #[derive(Subcommand)]
@@ -198,6 +213,62 @@ pub struct ActionAddArgs {
     pub notes: Option<String>,
     #[arg(long)]
     pub priority: Option<String>,
+}
+
+#[derive(Args)]
+pub struct TimeblockAddArgs {
+    #[arg(long)]
+    pub title: String,
+    #[arg(long)]
+    pub date: String,
+    #[arg(long)]
+    pub start_time: String,
+    #[arg(long)]
+    pub end_time: String,
+    #[arg(long)]
+    pub entity_type: String,
+    #[arg(long)]
+    pub entity_id: String,
+    #[arg(long)]
+    pub description: Option<String>,
+    #[arg(long)]
+    pub notes: Option<String>,
+    #[arg(long)]
+    pub is_billable: bool,
+    #[arg(long)]
+    pub billable_rate: Option<f64>,
+}
+
+#[derive(Args)]
+pub struct TimeblockUpdateArgs {
+    #[arg(long)]
+    pub id: String,
+    #[arg(long)]
+    pub title: Option<String>,
+    #[arg(long)]
+    pub date: Option<String>,
+    #[arg(long)]
+    pub start_time: Option<String>,
+    #[arg(long)]
+    pub end_time: Option<String>,
+    #[arg(long)]
+    pub entity_type: Option<String>,
+    #[arg(long)]
+    pub entity_id: Option<String>,
+    #[arg(long)]
+    pub description: Option<String>,
+    #[arg(long)]
+    pub notes: Option<String>,
+    #[arg(long)]
+    pub is_billable: Option<bool>,
+    #[arg(long)]
+    pub billable_rate: Option<f64>,
+}
+
+#[derive(Args)]
+pub struct TimeblockShowArgs {
+    #[arg(long)]
+    pub date: Option<String>,
 }
 
 #[derive(Args)]

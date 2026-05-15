@@ -1,6 +1,7 @@
 use crate::cli::{
     ActionCommand, ActionSubcommand, Command, IdeaAction, IdeaCommand, ItemAction, ItemActionWithGoal, ItemCommand,
-    ItemCommandWithGoal, MemoryAction, MemoryCommand, SettingsAction, SettingsCommand,
+    ItemCommandWithGoal, MemoryAction, MemoryCommand, SettingsAction, SettingsCommand, TimeblockAction,
+    TimeblockCommand,
 };
 use crate::error::AppError;
 use crate::models::actions::{
@@ -22,6 +23,10 @@ use crate::models::milestones::{
     list as list_milestones, update_milestone,
 };
 use crate::models::settings::{delete_setting, list as list_settings, set_setting};
+use crate::models::timeblocks::{
+    TimeblockAddInput, TimeblockUpdateInput, add_timeblock, current_time, delete_timeblock, list_by_date, parse_date,
+    render_day_schedule, today_date, update_timeblock,
+};
 use colored::Colorize;
 use sqlx::SqliteConnection;
 use std::fmt::Display;
@@ -35,9 +40,67 @@ pub async fn handle_command(connection: &mut SqliteConnection, command: Command)
         Command::Actions(action_command) => handle_actions(connection, action_command).await,
         Command::Burns(burn_command) => handle_burns(connection, burn_command).await,
         Command::Ideas(idea_command) => handle_ideas(connection, idea_command).await,
+        Command::Timeblocks(timeblock_command) => handle_timeblocks(connection, timeblock_command).await,
         Command::Settings(settings_command) => handle_settings(connection, settings_command).await,
         Command::Memory(memory_command) => handle_memory(connection, memory_command).await,
         Command::Init | Command::Import(_) | Command::SyncWorker => Ok(false),
+    }
+}
+
+async fn handle_timeblocks(connection: &mut SqliteConnection, command: TimeblockCommand) -> Result<bool, AppError> {
+    match command.action {
+        TimeblockAction::Add(args) => {
+            let id = add_timeblock(
+                connection,
+                TimeblockAddInput {
+                    title: &args.title,
+                    date: &args.date,
+                    start_time: &args.start_time,
+                    end_time: &args.end_time,
+                    entity_type: &args.entity_type,
+                    entity_id: &args.entity_id,
+                    description: args.description,
+                    notes: args.notes,
+                    is_billable: args.is_billable,
+                    billable_rate: args.billable_rate,
+                },
+            )
+            .await?;
+            println!("Created timeblock {id}");
+            Ok(true)
+        }
+        TimeblockAction::Update(args) => {
+            update_timeblock(
+                connection,
+                TimeblockUpdateInput {
+                    id: &args.id,
+                    title: args.title,
+                    date: args.date,
+                    start_time: args.start_time,
+                    end_time: args.end_time,
+                    entity_type: args.entity_type,
+                    entity_id: args.entity_id,
+                    description: args.description,
+                    notes: args.notes,
+                    is_billable: args.is_billable,
+                    billable_rate: args.billable_rate,
+                },
+            )
+            .await?;
+            println!("Updated timeblock {}", args.id);
+            Ok(true)
+        }
+        TimeblockAction::Delete(args) => {
+            delete_timeblock(connection, &args.id).await?;
+            println!("Deleted timeblock {}", args.id);
+            Ok(true)
+        }
+        TimeblockAction::Show(args) => {
+            let date = if let Some(value) = args.date { parse_date(&value)? } else { today_date() };
+            let blocks = list_by_date(connection, date).await?;
+            println!("{}", render_day_schedule(date, &blocks, current_time()));
+            Ok(false)
+        }
     }
 }
 

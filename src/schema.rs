@@ -83,6 +83,24 @@ CREATE TABLE IF NOT EXISTS ideas (
     updated_at TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS timeblocks (
+    id TEXT PRIMARY KEY,
+    title TEXT NOT NULL,
+    date TEXT NOT NULL,
+    start_time TEXT NOT NULL,
+    end_time TEXT NOT NULL,
+    entity_type TEXT NOT NULL CHECK(entity_type IN ('GOAL','MILESTONE','ACTION','BURN','IDEA')),
+    entity_id TEXT NOT NULL,
+    description TEXT,
+    notes TEXT,
+    is_billable INTEGER NOT NULL DEFAULT 0 CHECK(is_billable IN (0,1)),
+    billable_rate REAL,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_timeblocks_date_start ON timeblocks(date, start_time);
+
 CREATE TABLE IF NOT EXISTS settings (
     id TEXT PRIMARY KEY,
     key TEXT NOT NULL UNIQUE,

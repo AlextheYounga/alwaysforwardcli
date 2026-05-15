@@ -18,6 +18,7 @@ struct Export {
     actions: Vec<serde_json::Value>,
     burns: Vec<serde_json::Value>,
     ideas: Vec<serde_json::Value>,
+    timeblocks: Vec<serde_json::Value>,
     settings: Vec<serde_json::Value>,
     memories: Vec<serde_json::Value>,
     memory_tags: Vec<serde_json::Value>,
@@ -59,7 +60,8 @@ struct DryRunOptions<'a> {
     mode: &'a ImportMode,
 }
 
-const TABLES: [&str; 8] = ["goals", "milestones", "actions", "burns", "ideas", "settings", "memories", "memory_tags"];
+const TABLES: [&str; 9] =
+    ["goals", "milestones", "actions", "burns", "ideas", "timeblocks", "settings", "memories", "memory_tags"];
 
 pub fn spawn_sync_worker() -> Result<(), AppError> {
     let exe = current_exe()?;
@@ -166,6 +168,7 @@ fn rows_for_table<'a>(snapshot: &'a Export, table: &str) -> &'a [serde_json::Val
         "actions" => &snapshot.actions,
         "burns" => &snapshot.burns,
         "ideas" => &snapshot.ideas,
+        "timeblocks" => &snapshot.timeblocks,
         "settings" => &snapshot.settings,
         "memories" => &snapshot.memories,
         "memory_tags" => &snapshot.memory_tags,
@@ -281,6 +284,7 @@ async fn export_db(connection: &mut SqliteConnection) -> Result<Export, AppError
         actions: read_table(connection, "actions").await?,
         burns: read_table(connection, "burns").await?,
         ideas: read_table(connection, "ideas").await?,
+        timeblocks: read_table(connection, "timeblocks").await?,
         settings: read_table(connection, "settings").await?,
         memories: read_table(connection, "memories").await?,
         memory_tags: read_table(connection, "memory_tags").await?,
@@ -301,6 +305,7 @@ async fn apply_snapshot_to_db(connection: &mut SqliteConnection, snapshot: &Expo
     upsert_table(&mut tx, "actions", &snapshot.actions).await?;
     upsert_table(&mut tx, "burns", &snapshot.burns).await?;
     upsert_table(&mut tx, "ideas", &snapshot.ideas).await?;
+    upsert_table(&mut tx, "timeblocks", &snapshot.timeblocks).await?;
     upsert_table(&mut tx, "settings", &snapshot.settings).await?;
     upsert_table(&mut tx, "memories", &snapshot.memories).await?;
     upsert_table(&mut tx, "memory_tags", &snapshot.memory_tags).await?;

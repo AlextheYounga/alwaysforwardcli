@@ -6,3 +6,4 @@ pub mod ideas;
 pub mod memory;
 pub mod milestones;
 pub mod settings;
+pub mod timeblocks;
