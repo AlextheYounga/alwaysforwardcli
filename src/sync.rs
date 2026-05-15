@@ -6,10 +6,9 @@ use sqlx::{
     Column, Connection, Row, Sqlite, SqliteConnection, query::Query, sqlite::SqliteArguments, sqlite::SqliteRow,
 };
 use std::collections::HashSet;
-use std::env::current_exe;
 use std::fs;
 use std::path::Path;
-use std::process::{Command, Output, Stdio};
+use std::process::{Command, Output};
 
 #[derive(Debug, Serialize, Deserialize)]
 struct Export {
@@ -63,28 +62,25 @@ struct DryRunOptions<'a> {
 const TABLES: [&str; 9] =
     ["goals", "milestones", "actions", "burns", "ideas", "timeblocks", "settings", "memories", "memory_tags"];
 
-pub fn spawn_sync_worker() -> Result<(), AppError> {
-    let exe = current_exe()?;
-    Command::new(exe).arg("sync-worker").stdout(Stdio::null()).stderr(Stdio::null()).stdin(Stdio::null()).spawn()?;
+pub async fn run_sync_push(paths: &AppPaths) -> Result<(), AppError> {
+    let mut connection = open_connection(paths).await?;
+    write_snapshot_json(&mut connection, paths).await?;
+
+    run_git(&paths.root, ["add", "db.json"])?;
+
+    let status = Command::new("git").arg("-C").arg(&paths.root).arg("status").arg("--porcelain").output()?;
+    if !status.stdout.is_empty() {
+        run_git(&paths.root, ["commit", "-m", "chore: sync snapshot"])?;
+    }
+
+    if has_tracking_branch(&paths.root)? {
+        run_git(&paths.root, ["push"])?;
+    }
+
     Ok(())
 }
 
-pub async fn run_sync_worker(paths: &AppPaths) -> Result<(), AppError> {
-    let mut connection = open_connection(paths).await?;
-    let export = export_db(&mut connection).await?;
-
-    let temp_path = paths.root.join("db.json.tmp");
-    fs::write(&temp_path, serde_json::to_vec_pretty(&export)?)?;
-    fs::rename(temp_path, &paths.json_path)?;
-
-    let status = Command::new("git").arg("-C").arg(&paths.root).arg("status").arg("--porcelain").output()?;
-    if status.stdout.is_empty() {
-        return Ok(());
-    }
-
-    run_git(&paths.root, ["add", "db.json"])?;
-    run_git(&paths.root, ["commit", "--no-verify", "-m", "bot: automated sync"])?;
-
+pub async fn run_sync_pull(paths: &AppPaths) -> Result<(), AppError> {
     let pull_output = run_git_output(&paths.root, ["pull", "--rebase"])?;
     if !pull_output.status.success() {
         let stderr = String::from_utf8_lossy(&pull_output.stderr);
@@ -92,8 +88,10 @@ pub async fn run_sync_worker(paths: &AppPaths) -> Result<(), AppError> {
         let git_message = format!("{stderr}\n{stdout}");
 
         if is_merge_conflict_error(&git_message) {
-            let conflict_path = paths.root.join(format!("db.json.conflict-{}", ulid::Ulid::new()));
-            fs::copy(&paths.json_path, conflict_path)?;
+            if paths.json_path.exists() {
+                let conflict_path = paths.root.join(format!("db.json.conflict-{}", ulid::Ulid::new()));
+                fs::copy(&paths.json_path, conflict_path)?;
+            }
             return Ok(());
         }
 
@@ -102,22 +100,27 @@ pub async fn run_sync_worker(paths: &AppPaths) -> Result<(), AppError> {
         return Err(AppError::InvalidInput(format!("git pull --rebase failed: {detail}")));
     }
 
-    import_snapshot_from_json_path(&mut connection, &paths.json_path).await?;
+    if !paths.json_path.exists() {
+        return Err(AppError::InvalidInput("db.json not found after pull".to_string()));
+    }
 
-    let export = export_db(&mut connection).await?;
+    let mut connection = open_connection(paths).await?;
+    import_snapshot_from_json_path(&mut connection, &paths.json_path).await?;
+    write_snapshot_json(&mut connection, paths).await?;
+    Ok(())
+}
+
+async fn write_snapshot_json(connection: &mut SqliteConnection, paths: &AppPaths) -> Result<(), AppError> {
+    let export = export_db(connection).await?;
     let temp_path = paths.root.join("db.json.tmp");
     fs::write(&temp_path, serde_json::to_vec_pretty(&export)?)?;
     fs::rename(temp_path, &paths.json_path)?;
-
-    let post_import_status =
-        Command::new("git").arg("-C").arg(&paths.root).arg("status").arg("--porcelain").output()?;
-    if !post_import_status.stdout.is_empty() {
-        run_git(&paths.root, ["add", "db.json"])?;
-        run_git(&paths.root, ["commit", "--no-verify", "-m", "bot: automated sync"])?;
-    }
-
-    run_git(&paths.root, ["push"])?;
     Ok(())
+}
+
+fn has_tracking_branch(root: &Path) -> Result<bool, AppError> {
+    let output = run_git_output(root, ["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}"])?;
+    Ok(output.status.success())
 }
 
 pub async fn run_import(

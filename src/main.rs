@@ -15,7 +15,7 @@ use db::open_connection;
 use error::AppError;
 use schema::ensure_schema;
 use std::process::exit;
-use sync::{ImportMode, ImportOptions, has_conflict, run_import, run_sync_worker, spawn_sync_worker};
+use sync::{ImportMode, ImportOptions, has_conflict, run_import, run_sync_pull, run_sync_push};
 
 #[tokio::main]
 async fn main() {
@@ -36,7 +36,8 @@ async fn run() -> Result<(), AppError> {
     match cli.command {
         Command::Init => init_command(&paths).await,
         Command::Import(args) => import_command(&paths, args).await,
-        Command::SyncWorker => run_sync_worker(&paths).await,
+        Command::Push => run_sync_push(&paths).await,
+        Command::Pull => run_sync_pull(&paths).await,
         command => app_command(&paths, command).await,
     }
 }
@@ -53,9 +54,7 @@ async fn app_command(paths: &AppPaths, command: Command) -> Result<(), AppError>
     let mut connection = open_connection(paths).await?;
     ensure_schema(&mut connection).await?;
 
-    if handle_command(&mut connection, command).await? {
-        let _ = spawn_sync_worker();
-    }
+    let _ = handle_command(&mut connection, command).await?;
 
     Ok(())
 }

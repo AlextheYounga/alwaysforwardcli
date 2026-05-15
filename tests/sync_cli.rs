@@ -94,7 +94,7 @@ fn insert_memory(home: &Path, memory_id: &str, key: &str, content: &str, tag: &s
 }
 
 #[test]
-fn sync_worker_exports_db_json() {
+fn sync_push_exports_db_json() {
     let home = new_home("sync-export");
     let init_output = run(&home, &["init"]);
     assert!(init_output.status.success());
@@ -102,8 +102,8 @@ fn sync_worker_exports_db_json() {
     insert_goal(&home, "goal-1", "goal");
     insert_memory(&home, "memory-1", "user.preferences.editor", "Prefers VS Code", "preference");
 
-    let worker_output = run(&home, &["sync-worker"]);
-    let _ = worker_output.status.success();
+    let push_output = run(&home, &["push"]);
+    assert!(push_output.status.success());
 
     let json_path = home.join("db.json");
     assert!(json_path.exists());
@@ -152,15 +152,15 @@ fn conflict_marker_is_reported_on_next_cli_invocation() {
 }
 
 #[test]
-fn sync_worker_non_conflict_pull_failure_does_not_create_conflict_marker() {
+fn sync_pull_non_conflict_failure_does_not_create_conflict_marker() {
     let home = new_home("sync-non-conflict-pull-failure");
     let init_output = run(&home, &["init"]);
     assert!(init_output.status.success());
 
     insert_goal(&home, "goal-2", "goal");
 
-    let worker_output = run(&home, &["sync-worker"]);
-    assert!(!worker_output.status.success());
+    let pull_output = run(&home, &["pull"]);
+    assert!(!pull_output.status.success());
 
     let entries_result = fs::read_dir(&home);
     assert!(entries_result.is_ok());
@@ -176,6 +176,28 @@ fn sync_worker_non_conflict_pull_failure_does_not_create_conflict_marker() {
         }
         assert!(!has_conflict_marker);
     }
+
+    let _ = fs::remove_dir_all(home);
+}
+
+#[test]
+fn mutating_commands_do_not_auto_sync_without_manual_push() {
+    let home = new_home("sync-manual-only");
+
+    let init_output = run(&home, &["init"]);
+    assert!(init_output.status.success());
+
+    let add_goal_output = run(
+        &home,
+        &["goals", "add", "--title", "Manual sync", "--success-criteria", "Works without background worker"],
+    );
+    assert!(add_goal_output.status.success());
+
+    assert!(!home.join("db.json").exists());
+
+    let push_output = run(&home, &["push"]);
+    assert!(push_output.status.success());
+    assert!(home.join("db.json").exists());
 
     let _ = fs::remove_dir_all(home);
 }

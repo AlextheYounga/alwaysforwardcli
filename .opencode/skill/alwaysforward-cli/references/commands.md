@@ -1,6 +1,6 @@
 # CLI Commands
 
-Run commands as `alwaysforward <group> <action> ...`.  
+Run grouped commands as `alwaysforward <group> <action> ...`, and sync commands as `alwaysforward push` / `alwaysforward pull`.  
 In development: `cargo run -- <args>`.
 
 ## Parsing Gotchas (Important)
@@ -41,7 +41,8 @@ alwaysforward goals add \
 | `timeblocks` | `add`, `update`, `delete`, `show` |
 | `memory` | `store`, `recall`, `get`, `list`, `delete` |
 | `settings` | `set`, `delete`, `list` |
-| `sync-worker` | (runs background sync) |
+| `push` | export snapshot, commit if changed, push when tracking branch exists |
+| `pull` | pull/rebase, import snapshot into DB, regenerate snapshot |
 
 ## Add Commands
 

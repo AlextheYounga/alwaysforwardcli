@@ -11,7 +11,8 @@ pub struct Cli {
 pub enum Command {
     Init,
     Import(ImportArgs),
-    SyncWorker,
+    Push,
+    Pull,
     Goals(ItemCommand),
     Milestones(ItemCommandWithGoal),
     Actions(ActionCommand),

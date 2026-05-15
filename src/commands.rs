@@ -43,7 +43,7 @@ pub async fn handle_command(connection: &mut SqliteConnection, command: Command)
         Command::Timeblocks(timeblock_command) => handle_timeblocks(connection, timeblock_command).await,
         Command::Settings(settings_command) => handle_settings(connection, settings_command).await,
         Command::Memory(memory_command) => handle_memory(connection, memory_command).await,
-        Command::Init | Command::Import(_) | Command::SyncWorker => Ok(false),
+        Command::Init | Command::Import(_) | Command::Push | Command::Pull => Ok(false),
     }
 }
 
