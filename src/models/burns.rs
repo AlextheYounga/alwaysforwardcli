@@ -1,30 +1,25 @@
 use crate::error::AppError;
-use crate::models::common::{date_or_default, new_id, normalize_priority, timestamp, validate_due_range};
+use crate::models::common::{
+    date_or_default, display_optional_f64, display_optional_string, new_id, normalize_priority, timestamp,
+    validate_due_range,
+};
 use sqlx::SqliteConnection;
 use tabled::Tabled;
 
-#[derive(Debug, sqlx::FromRow, Tabled)]
+#[derive(Debug, sqlx::FromRow)]
 pub struct Burn {
     pub id: String,
     pub title: String,
-    #[tabled(skip)]
     pub description: String,
-    #[tabled(skip)]
     pub success_criteria: Option<String>,
     pub due_date: String,
-    #[tabled(skip)]
-    pub completed_date: Option<String>,
-    #[tabled(skip)]
     pub target_value: Option<f64>,
-    #[tabled(skip)]
     pub target_units: Option<String>,
+    pub completed_date: Option<String>,
     pub status: String,
     pub priority: String,
-    #[tabled(skip)]
     pub notes: String,
-    #[tabled(skip)]
     pub created_at: String,
-    #[tabled(skip)]
     pub updated_at: String,
 }
 
@@ -80,10 +75,37 @@ pub async fn add_burn(connection: &mut SqliteConnection, input: BurnAddInput<'_>
     Ok(id)
 }
 
-pub async fn list(connection: &mut SqliteConnection) -> Result<Vec<Burn>, AppError> {
+#[derive(Debug, Tabled)]
+pub struct BurnListRow {
+    pub id: String,
+    pub title: String,
+    pub due_date: String,
+    pub target_value: String,
+    pub target_units: String,
+    pub completed_date: String,
+    pub status: String,
+    pub priority: String,
+}
+
+impl From<Burn> for BurnListRow {
+    fn from(burn: Burn) -> Self {
+        Self {
+            id: burn.id,
+            title: burn.title,
+            due_date: burn.due_date,
+            target_value: display_optional_f64(burn.target_value.as_ref()),
+            target_units: display_optional_string(burn.target_units.as_deref()),
+            completed_date: display_optional_string(burn.completed_date.as_deref()),
+            status: burn.status,
+            priority: burn.priority,
+        }
+    }
+}
+
+pub async fn list(connection: &mut SqliteConnection) -> Result<Vec<BurnListRow>, AppError> {
     let rows =
         sqlx::query_as::<_, Burn>("SELECT * FROM burns ORDER BY created_at DESC").fetch_all(&mut *connection).await?;
-    Ok(rows)
+    Ok(rows.into_iter().map(BurnListRow::from).collect())
 }
 
 pub async fn get_burn(connection: &mut SqliteConnection, id: &str) -> Result<Burn, AppError> {

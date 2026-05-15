@@ -1,35 +1,28 @@
 use crate::error::AppError;
-use crate::models::common::{date_or_default, new_id, normalize_priority, timestamp, validate_due_range};
+use crate::models::common::{
+    date_or_default, display_optional_f64, display_optional_string, new_id, normalize_priority, timestamp,
+    validate_due_range,
+};
 use crate::models::milestones::{ensure_goal_exists, ensure_milestone_exists};
 use sqlx::SqliteConnection;
 use tabled::Tabled;
 
-#[derive(Debug, sqlx::FromRow, Tabled)]
+#[derive(Debug, sqlx::FromRow)]
 pub struct Action {
     pub id: String,
-    #[tabled(skip)]
     pub goal_id: String,
-    #[tabled(skip)]
     pub milestone_id: Option<String>,
     pub title: String,
-    #[tabled(skip)]
     pub description: String,
-    #[tabled(skip)]
     pub success_criteria: String,
     pub due_date: String,
-    #[tabled(skip)]
-    pub completed_date: Option<String>,
-    #[tabled(skip)]
     pub target_value: Option<f64>,
-    #[tabled(skip)]
     pub target_units: Option<String>,
+    pub completed_date: Option<String>,
     pub status: String,
     pub priority: String,
-    #[tabled(skip)]
     pub notes: String,
-    #[tabled(skip)]
     pub created_at: String,
-    #[tabled(skip)]
     pub updated_at: String,
 }
 
@@ -93,11 +86,42 @@ pub async fn add_action(connection: &mut SqliteConnection, input: ActionAddInput
     Ok(id)
 }
 
-pub async fn list(connection: &mut SqliteConnection) -> Result<Vec<Action>, AppError> {
+#[derive(Debug, Tabled)]
+pub struct ActionListRow {
+    pub id: String,
+    pub goal_id: String,
+    pub milestone_id: String,
+    pub title: String,
+    pub due_date: String,
+    pub target_value: String,
+    pub target_units: String,
+    pub completed_date: String,
+    pub status: String,
+    pub priority: String,
+}
+
+impl From<Action> for ActionListRow {
+    fn from(action: Action) -> Self {
+        Self {
+            id: action.id,
+            goal_id: action.goal_id,
+            milestone_id: action.milestone_id.unwrap_or_default(),
+            title: action.title,
+            due_date: action.due_date,
+            target_value: display_optional_f64(action.target_value.as_ref()),
+            target_units: display_optional_string(action.target_units.as_deref()),
+            completed_date: display_optional_string(action.completed_date.as_deref()),
+            status: action.status,
+            priority: action.priority,
+        }
+    }
+}
+
+pub async fn list(connection: &mut SqliteConnection) -> Result<Vec<ActionListRow>, AppError> {
     let rows = sqlx::query_as::<_, Action>("SELECT * FROM actions ORDER BY created_at DESC")
         .fetch_all(&mut *connection)
         .await?;
-    Ok(rows)
+    Ok(rows.into_iter().map(ActionListRow::from).collect())
 }
 
 pub async fn get_action(connection: &mut SqliteConnection, id: &str) -> Result<Action, AppError> {

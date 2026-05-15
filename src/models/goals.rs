@@ -1,31 +1,26 @@
 use crate::error::AppError;
-use crate::models::common::{date_or_default, new_id, normalize_priority, timestamp, validate_due_range};
+use crate::models::common::{
+    date_or_default, display_optional_f64, display_optional_string, new_id, normalize_priority, timestamp,
+    validate_due_range,
+};
 use chrono::Utc;
 use sqlx::SqliteConnection;
 use tabled::Tabled;
 
-#[derive(Debug, sqlx::FromRow, Tabled)]
+#[derive(Debug, sqlx::FromRow)]
 pub struct Goal {
     pub id: String,
     pub title: String,
-    #[tabled(skip)]
     pub description: String,
-    #[tabled(skip)]
     pub success_criteria: String,
     pub due_date: String,
-    #[tabled(skip)]
-    pub completed_date: Option<String>,
-    #[tabled(skip)]
     pub target_value: Option<f64>,
-    #[tabled(skip)]
     pub target_units: Option<String>,
+    pub completed_date: Option<String>,
     pub status: String,
     pub priority: String,
-    #[tabled(skip)]
     pub notes: String,
-    #[tabled(skip)]
     pub created_at: String,
-    #[tabled(skip)]
     pub updated_at: String,
 }
 
@@ -89,10 +84,37 @@ pub async fn add_goal(connection: &mut SqliteConnection, input: GoalAddInput<'_>
     Ok(id)
 }
 
-pub async fn list(connection: &mut SqliteConnection) -> Result<Vec<Goal>, AppError> {
+#[derive(Debug, Tabled)]
+pub struct GoalListRow {
+    pub id: String,
+    pub title: String,
+    pub due_date: String,
+    pub target_value: String,
+    pub target_units: String,
+    pub completed_date: String,
+    pub status: String,
+    pub priority: String,
+}
+
+impl From<Goal> for GoalListRow {
+    fn from(goal: Goal) -> Self {
+        Self {
+            id: goal.id,
+            title: goal.title,
+            due_date: goal.due_date,
+            target_value: display_optional_f64(goal.target_value.as_ref()),
+            target_units: display_optional_string(goal.target_units.as_deref()),
+            completed_date: display_optional_string(goal.completed_date.as_deref()),
+            status: goal.status,
+            priority: goal.priority,
+        }
+    }
+}
+
+pub async fn list(connection: &mut SqliteConnection) -> Result<Vec<GoalListRow>, AppError> {
     let rows =
         sqlx::query_as::<_, Goal>("SELECT * FROM goals ORDER BY created_at DESC").fetch_all(&mut *connection).await?;
-    Ok(rows)
+    Ok(rows.into_iter().map(GoalListRow::from).collect())
 }
 
 pub async fn get_goal(connection: &mut SqliteConnection, id: &str) -> Result<Goal, AppError> {

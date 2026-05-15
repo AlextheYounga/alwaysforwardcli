@@ -1,5 +1,6 @@
 use crate::error::AppError;
 use chrono::{Duration, NaiveDate, Utc};
+use std::string::ToString;
 
 pub fn today() -> NaiveDate {
     Utc::now().date_naive()
@@ -41,4 +42,12 @@ pub fn normalize_priority(priority: Option<String>) -> Result<String, AppError> 
         "LOW" | "MEDIUM" | "HIGH" => Ok(value),
         _ => Err(AppError::InvalidInput("priority must be one of LOW, MEDIUM, HIGH".to_string())),
     }
+}
+
+pub fn display_optional_string(value: Option<&str>) -> String {
+    value.unwrap_or_default().to_string()
+}
+
+pub fn display_optional_f64(value: Option<&f64>) -> String {
+    value.map(ToString::to_string).unwrap_or_default()
 }

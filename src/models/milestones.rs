@@ -1,32 +1,26 @@
 use crate::error::AppError;
-use crate::models::common::{date_or_default, new_id, normalize_priority, timestamp, validate_due_range};
+use crate::models::common::{
+    date_or_default, display_optional_f64, display_optional_string, new_id, normalize_priority, timestamp,
+    validate_due_range,
+};
 use sqlx::SqliteConnection;
 use tabled::Tabled;
 
-#[derive(Debug, sqlx::FromRow, Tabled)]
+#[derive(Debug, sqlx::FromRow)]
 pub struct Milestone {
     pub id: String,
-    #[tabled(skip)]
     pub goal_id: String,
     pub title: String,
-    #[tabled(skip)]
     pub description: String,
-    #[tabled(skip)]
     pub success_criteria: String,
     pub due_date: String,
-    #[tabled(skip)]
-    pub completed_date: Option<String>,
-    #[tabled(skip)]
     pub target_value: Option<f64>,
-    #[tabled(skip)]
     pub target_units: Option<String>,
+    pub completed_date: Option<String>,
     pub status: String,
     pub priority: String,
-    #[tabled(skip)]
     pub notes: String,
-    #[tabled(skip)]
     pub created_at: String,
-    #[tabled(skip)]
     pub updated_at: String,
 }
 
@@ -88,11 +82,40 @@ pub async fn add_milestone(
     Ok(id)
 }
 
-pub async fn list(connection: &mut SqliteConnection) -> Result<Vec<Milestone>, AppError> {
+#[derive(Debug, Tabled)]
+pub struct MilestoneListRow {
+    pub id: String,
+    pub goal_id: String,
+    pub title: String,
+    pub due_date: String,
+    pub target_value: String,
+    pub target_units: String,
+    pub completed_date: String,
+    pub status: String,
+    pub priority: String,
+}
+
+impl From<Milestone> for MilestoneListRow {
+    fn from(milestone: Milestone) -> Self {
+        Self {
+            id: milestone.id,
+            goal_id: milestone.goal_id,
+            title: milestone.title,
+            due_date: milestone.due_date,
+            target_value: display_optional_f64(milestone.target_value.as_ref()),
+            target_units: display_optional_string(milestone.target_units.as_deref()),
+            completed_date: display_optional_string(milestone.completed_date.as_deref()),
+            status: milestone.status,
+            priority: milestone.priority,
+        }
+    }
+}
+
+pub async fn list(connection: &mut SqliteConnection) -> Result<Vec<MilestoneListRow>, AppError> {
     let rows = sqlx::query_as::<_, Milestone>("SELECT * FROM milestones ORDER BY created_at DESC")
         .fetch_all(&mut *connection)
         .await?;
-    Ok(rows)
+    Ok(rows.into_iter().map(MilestoneListRow::from).collect())
 }
 
 pub async fn get_milestone(connection: &mut SqliteConnection, id: &str) -> Result<Milestone, AppError> {

@@ -37,6 +37,18 @@ fn first_id(output: &Output) -> Option<String> {
         .map(str::to_string)
 }
 
+fn assert_columns(output: &Output, present: &[&str], hidden: &[&str]) {
+    let stdout = String::from_utf8_lossy(&output.stdout);
+
+    for column in present {
+        assert!(stdout.contains(column), "expected column '{column}' in output:\n{stdout}");
+    }
+
+    for column in hidden {
+        assert!(!stdout.contains(column), "did not expect column '{column}' in output:\n{stdout}");
+    }
+}
+
 #[test]
 fn milestones_actions_burns_and_ideas_support_full_cli_flow() {
     let home = new_home("entity-flow");
@@ -46,6 +58,11 @@ fn milestones_actions_burns_and_ideas_support_full_cli_flow() {
 
     let goals_list = run(&home, &["goals", "list"]);
     assert!(goals_list.status.success());
+    assert_columns(
+        &goals_list,
+        &["id", "title", "due_date", "completed_date", "target_value", "target_units", "status", "priority"],
+        &["description", "notes", "success_criteria", "created_at", "updated_at"],
+    );
     let goal_id = first_id(&goals_list).unwrap_or_default();
     assert!(!goal_id.is_empty());
 
@@ -54,6 +71,11 @@ fn milestones_actions_burns_and_ideas_support_full_cli_flow() {
     assert!(milestone_add.status.success());
     let milestone_list = run(&home, &["milestones", "list"]);
     assert!(milestone_list.status.success());
+    assert_columns(
+        &milestone_list,
+        &["id", "goal_id", "title", "due_date", "completed_date", "target_value", "target_units", "status", "priority"],
+        &["description", "notes", "success_criteria", "created_at", "updated_at"],
+    );
     let milestone_id = first_id(&milestone_list).unwrap_or_default();
     assert!(!milestone_id.is_empty());
 
@@ -82,6 +104,22 @@ fn milestones_actions_burns_and_ideas_support_full_cli_flow() {
     assert!(action_add.status.success());
     let action_list = run(&home, &["actions", "list"]);
     assert!(action_list.status.success());
+    assert_columns(
+        &action_list,
+        &[
+            "id",
+            "goal_id",
+            "milestone_id",
+            "title",
+            "due_date",
+            "completed_date",
+            "target_value",
+            "target_units",
+            "status",
+            "priority",
+        ],
+        &["description", "notes", "success_criteria", "created_at", "updated_at"],
+    );
     let action_id = first_id(&action_list).unwrap_or_default();
     assert!(!action_id.is_empty());
 
@@ -97,6 +135,11 @@ fn milestones_actions_burns_and_ideas_support_full_cli_flow() {
     assert!(burn_add.status.success());
     let burn_list = run(&home, &["burns", "list"]);
     assert!(burn_list.status.success());
+    assert_columns(
+        &burn_list,
+        &["id", "title", "due_date", "completed_date", "target_value", "target_units", "status", "priority"],
+        &["description", "notes", "success_criteria", "created_at", "updated_at"],
+    );
     let burn_id = first_id(&burn_list).unwrap_or_default();
     assert!(!burn_id.is_empty());
 
@@ -125,6 +168,7 @@ fn milestones_actions_burns_and_ideas_support_full_cli_flow() {
     assert!(idea_add.status.success());
     let idea_list = run(&home, &["ideas", "list"]);
     assert!(idea_list.status.success());
+    assert_columns(&idea_list, &["id", "title", "status"], &["description", "notes", "created_at", "updated_at"]);
     let idea_id = first_id(&idea_list).unwrap_or_default();
     assert!(!idea_id.is_empty());
 
